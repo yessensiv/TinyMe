@@ -335,7 +335,7 @@ function room(g: CanvasRenderingContext2D, appearance?: Appearance, daylight = 0
   glow(g, ...p(21, 1, 120), 120, daylight ? "#ffe2ad45" : "#8fb5f522");
 }
 
-function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion, lighting?: RoomLight, shelfLayer?:number, accentLights:AccentLights=defaultAccentLights): Path2D {
+function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion, lighting?: RoomLight, shelfLayer?:number, accentLights:AccentLights=defaultAccentLights, drawShadow=true): Path2D {
   const product = productOf(item),
     { w, h } = product,
     d = dimensions(product, item.rotation),
@@ -441,7 +441,7 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
     project(ix + d.w + 0.9, iy + d.h + 0.65),
     project(ix + 0.6, iy + d.h + 0.65),
   ];
-  if(!lighting && product.kind!=='collectible') { g.save();
+  if(drawShadow && !lighting && product.kind!=='collectible') { g.save();
   g.filter = "blur(6px)";
   polygon(g, shadow, "#06091875");
   g.restore(); }
@@ -1047,13 +1047,13 @@ export function renderRoom(
   g.restore();
   return hits;
 }
-export function furniturePreview(product: Product, color?: string | null, rotation=0, size=192) {
+export function furniturePreview(product: Product, color?: string | null, rotation=0, size=192, drawShadow=true) {
   // Fit the rendered object, rather than its floor footprint. Preview-only buffer.
   const source = document.createElement("canvas");
   source.width = source.height = 768;
   const ctx = source.getContext("2d", {willReadFrequently:true})!;
   ctx.translate(384-SCENE.ox,384-SCENE.oy);
-  furniture(ctx,{id:"preview",color,productId:product.id,workshopProduct:product.id.startsWith("workshop:")?product:undefined,x:0,y:0,rotation,on:true});
+  furniture(ctx,{id:"preview",color,productId:product.id,workshopProduct:product.id.startsWith("workshop:")?product:undefined,x:0,y:0,rotation,on:true}, undefined, undefined, undefined, undefined, drawShadow);
   const pixels=ctx.getImageData(0,0,768,768).data;
   let left=768,top=768,right=0,bottom=0;
   for(let y=0;y<768;y++)for(let x=0;x<768;x++){
@@ -1072,7 +1072,7 @@ export function furniturePreview(product: Product, color?: string | null, rotati
   }
   // Redraw vectors at the fitted scale, keeping small objects sharp.
   g.translate(384-SCENE.ox,384-SCENE.oy);
-  furniture(g,{id:"preview",color,productId:product.id,workshopProduct:product.id.startsWith("workshop:")?product:undefined,x:0,y:0,rotation,on:true});
+  furniture(g,{id:"preview",color,productId:product.id,workshopProduct:product.id.startsWith("workshop:")?product:undefined,x:0,y:0,rotation,on:true}, undefined, undefined, undefined, undefined, drawShadow);
 
   return c;
 }
