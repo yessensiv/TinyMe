@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Coins } from 'lucide-react';
 import type { Product } from '@/domain/model';
 import FurniturePreview from './FurniturePreview';
@@ -10,7 +10,9 @@ type CardProduct = Product & {
   limited?: boolean;
   oldPrice?: number;
 };
-export default function ShopCard({
+const CardPreview = memo(FurniturePreview);
+
+export default memo(function ShopCard({
   product,
   title,
   favorite,
@@ -27,22 +29,32 @@ export default function ShopCard({
     <article className="product-card">
       <div className="product-image">
         <div className="shop-card-preview" aria-hidden="true">
-          <FurniturePreview product={product} />
+          <CardPreview product={product} softShadow />
         </div>
         {favorite}
+        <div className="shop-card-badges">
+          {product.isNew && <span>Новинка</span>}
+          {!!product.oldPrice && (
+            <span data-kind="discount">−{Math.round((1 - product.price / product.oldPrice) * 100)}%</span>
+          )}
+          {product.limited && <span>Лимит</span>}
+          {!!owned && <span>Есть у тебя ×{owned}</span>}
+        </div>
+        {favorite && (
+          <span className="shop-card-quick" aria-hidden="true">
+            Быстрый просмотр
+          </span>
+        )}
         <span className="size-badge tabular-nums">
           {product.w} × {product.h}
         </span>
       </div>
+      <h2>{title ?? product.name}</h2>
       <div className="shop-taxonomy">
         <span>{product.category}</span>
         {product.collectionTitle && <span>{product.collectionTitle}</span>}
-        {product.isNew && <span>Новинка</span>}
         {product.recommended && <span>Рекомендуем</span>}
-        {product.limited && <span>Лимитированная</span>}
       </div>
-      <h2>{title ?? product.name}</h2>
-      {owned !== undefined && <small className="owned-count tabular-nums">У тебя: {owned} шт.</small>}
       <div className="product-bottom tabular-nums">
         <span>
           <Coins size={16} aria-label="Монет" />
@@ -52,4 +64,4 @@ export default function ShopCard({
       </div>
     </article>
   );
-}
+});

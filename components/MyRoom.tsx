@@ -73,7 +73,7 @@ import FurniturePreview from "./FurniturePreview";
 import FurnitureInspector from "./FurnitureInspector";
 import MusicLibrary from "./MusicLibrary";
 import RoomStage from "./RoomStage";
-import AppNavigation from "./AppNavigation";
+import AppNavigation, { AccountRoomDock } from "./AppNavigation";
 import RoomShop from "./RoomShop";
 
 import SessionStrip from "./SessionStrip";
@@ -272,6 +272,28 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
     return()=>window.removeEventListener('keydown',undo);
   },[view,restMode,draft,r.busy,moves]);
   const [islandOpen,setIslandOpen]=useState(false);
+  const [purchaseThreshold, setPurchaseThreshold] = useState(100);
+  useEffect(() => {
+    try {
+      const value = localStorage.getItem('tinyme:purchase-threshold');
+      if (value !== null && /^\d{1,7}$/.test(value)) setPurchaseThreshold(Number(value));
+    } catch {}
+  }, []);
+  const [hideShopDock, setHideShopDock] = useState(false);
+  useEffect(() => {
+    if (view !== 'shop') return;
+    const main = document.getElementById('main-content');
+    let last = main?.scrollTop ?? 0;
+    function scroll() {
+      const next = main?.scrollTop ?? 0;
+      if (next < 40 || Math.abs(next-last) > 6) {
+        setHideShopDock(next >= 40 && next > last);
+        last = next;
+      }
+    }
+    main?.addEventListener('scroll', scroll, {passive:true});
+    return () => main?.removeEventListener('scroll', scroll);
+  }, [view]);
   const dockReturn=useRef<HTMLElement|null>(null);
   const navigate=(next:string,nextProductId?:string)=>{
     const url = new URL(window.location.href);
@@ -297,11 +319,11 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
     if(next!=='room'){setExpanded(false);setSelected(null);setDraft(null);setRainOpen(false);setColorDraft(null);setFurnitureColor(null);}
     setView(next);
   };
-  const updateShopFilters = (filters: ShopFilters) => {
+  const updateShopFilters = useCallback((filters: ShopFilters) => {
     window.history.replaceState(null, '', shopHref(filters));
     setShopFilters(filters);
     setShopReturnTarget(undefined);
-  };
+  }, []);
   useEffect(()=>{const prior=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=prior;};},[]);
   useEffect(()=>{
     if(view==='room')return;
@@ -699,12 +721,12 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           {view === 'graph' && <ProgressGraph data={progress.data} loaded={progress.loaded} error={progress.error} context={graphContext}
             onNavigate={context=>openGraph(context.skill,context.focus)} onRoom={()=>navigate('room')} onProgress={()=>navigate('progress')}/>}
           <RoomShop active={view === 'shop'} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
-            balance={r.room.balance} ownedCounts={ownedCounts}
+            balance={r.room.balance} ownedCounts={ownedCounts} threshold={purchaseThreshold}
             busy={r.busy || !r.loaded} onNavigate={id => navigate('shop', id)} onInspect={product => setInspect({ product })}
             onNotice={r.setNotice} onPurchase={async product => {
-              if (await r.command('purchase', { productId: product.id, price: product.price })) {
-                notifications.notify({ kind: 'purchase', title: 'Новая вещь для комнаты', message: `${product.name} — теперь в твоём инвентаре` });
-              }
+              const bought = await r.command('purchase', { productId: product.id, price: product.price });
+              if (bought) notificationSound.play('purchase');
+              return bought;
             }} />
           {view === "inventory" && (
             <>
@@ -776,6 +798,18 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
               </div>
               <div className="settings-grid">
                 <ThemeSelector />
+                <section className="settings-card">
+                  <Coins size={16} aria-hidden="true"/>
+                  <h2>Покупки в магазине</h2>
+                  <label>Подтверждать покупки от
+                    <input type="number" min={0} max={1000000} value={purchaseThreshold} onChange={event => {
+                      const value = Math.trunc(Math.min(1000000, Math.max(0, Number(event.target.value))));
+                      setPurchaseThreshold(value);
+                      try { localStorage.setItem('tinyme:purchase-threshold', String(value)); } catch { r.setNotice('Не удалось сохранить порог на устройстве.'); }
+                    }}/> монет
+                  </label>
+                  <p>Укажи 0, чтобы покупать без подтверждения.</p>
+                </section>
                 <section className="settings-card">
                   <HardDrive size={16} strokeWidth={1.75}/>
                   <h2>Локальное сохранение</h2>
@@ -851,6 +885,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           )}
         </div>
       </main>
+      <div className={view === 'shop' ? 'shop-unified-dock' : undefined} data-hidden={view === 'shop' && hideShopDock && !islandOpen}>
       <footer ref={restPlayer} className="player" data-expanded={islandOpen}
         onFocusCapture={e=>{if(!(e.target as HTMLElement).closest('.play-button,.island-toggle'))setIslandOpen(true);}}
         onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setIslandOpen(false);}}
@@ -966,6 +1001,8 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           </button>
         </div>
       </footer>
+      {view === 'shop' && <AccountRoomDock active="shop" embedded onNavigate={navigate}/>}
+      </div>
       {!inspectorItem && !colorItem && notificationCenter}
       {inspect&&<CollectibleViewer product={inspect.product} color={inspect.color} onClose={()=>setInspect(null)}/>}
       {wardrobe&&resident.lookReady&&<ResidentWardrobe key={r.user?.id??'guest'} look={resident.look} onClose={()=>setWardrobe(false)} onSave={look=>{

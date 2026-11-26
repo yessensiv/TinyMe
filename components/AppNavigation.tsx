@@ -9,8 +9,7 @@ import {
   UserRound,
   Settings,
   Coins,
-  Cloud,
-  HardDrive,
+  LoaderCircle,
 } from "lucide-react";
 import { useSessionClock } from "@/lib/use-session-clock";
 export default function AppNavigation({
@@ -49,10 +48,10 @@ export default function AppNavigation({
           tiny me<span className="brand-period">.</span>
         </span>
       </a>
-      <RoomDock active={view} onNavigate={onNavigate} showAdmin={localOnly ? account?.role === 'admin' : isAdmin}/>
+      {view !== 'shop' && <AccountRoomDock active={view} onNavigate={onNavigate} isAdmin={isAdmin}/>}
       <div className="studio-account">
         <span className="studio-sync" title={status} aria-label={status}>
-          {cloud ? <Cloud size={16}  strokeWidth={1.75}/> : <HardDrive size={16}  strokeWidth={1.75}/>}
+          {status.startsWith('Сохранено') ? <i className="studio-sync-dot"/> : status.endsWith('…') ? <LoaderCircle size={14} className="studio-sync-spinner"/> : <i className="studio-sync-dot" data-error="true"/>}
           <span>{status.startsWith("Сохранено") ? "Сохранено" : status}</span>
         </span>
         <span className="studio-wallet tabular-nums" aria-label={`${balance} монет`}>
@@ -84,4 +83,8 @@ export default function AppNavigation({
       </div>
     </header>
   );
+}
+export function AccountRoomDock({ isAdmin, ...props }: Omit<React.ComponentProps<typeof RoomDock>, 'showAdmin'> & { isAdmin?: boolean }) {
+  const { account } = useLocalAccount();
+  return <RoomDock {...props} showAdmin={localOnly ? account?.role === 'admin' : isAdmin === true}/>;
 }

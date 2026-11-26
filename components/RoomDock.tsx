@@ -14,9 +14,9 @@ const sections = [
   { id: 'admin', label: 'Мастерская', icon: ShieldCheck },
 ];
 
-export default function RoomDock({ active, onNavigate, showAdmin = true }: { active: string; onNavigate?: (section: string) => void; showAdmin?: boolean }) {
+export default function RoomDock({ active, onNavigate, showAdmin = true, embedded = false }: { active: string; onNavigate?: (section: string) => void; showAdmin?: boolean; embedded?: boolean }) {
   const router = useRouter();
-  return <nav className={styles.dock} aria-label="Основное меню">
+  return <nav className={styles.dock} data-embedded={embedded} aria-label="Основное меню">
     {sections.filter(section => showAdmin || section.id !== 'admin').map(({ id, label, icon: Icon }) => <button key={id} type="button" className={styles.item}
       aria-label={label} aria-current={active === id ? 'page' : undefined}
       onClick={() => {
