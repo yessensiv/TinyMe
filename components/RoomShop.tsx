@@ -528,9 +528,8 @@ export default function RoomShop({
   return (
     <section className="shop-showcase" aria-labelledby="shop-title">
       <header className="shop-heading">
-        <div>
-          <h1 id="shop-title">Магазин</h1>
-          <p>Мебель, свет и декор для твоей комнаты.</p>
+        <div className="shop-heading-copy">
+          <h1 id="shop-title">Магазин</h1><p>Мебель, свет и декор для твоей комнаты.</p>
         </div>
         <div className="shop-heading-actions">
           <button
@@ -559,7 +558,7 @@ export default function RoomShop({
               ref={field}
               type="search"
               aria-label="Поиск товаров"
-              placeholder="Найти вещь"
+              placeholder="Найти мебель, свет или декор"
               value={draft ?? search}
               onChange={(e) => setDraft(e.target.value)}
             />
@@ -588,7 +587,7 @@ export default function RoomShop({
             Фильтры{activeFilters.length > 0 && <b>{activeFilters.length}</b>}
           </button>
           <Select
-            aria-label="Сортировка товаров"
+            aria-label="Порядок товаров"
             value={sort}
             options={sortOptions}
             onValueChange={(value) => update({ sort: value as ShopFilters['sort'] })}
@@ -793,8 +792,9 @@ export default function RoomShop({
           <div className="shop-horizontal">{fresh.map((p) => card(p, true))}</div>
         </section>
       )}
+
       {!activeFilters.length && enabledBlocks.includes('Коллекции') && !!groups.length && (
-        <section className="shop-feature">
+        <section className="shop-feature shop-collections-strip">
           <h2>Подборки</h2>
           <div className="shop-horizontal">
             {groups.map((group) => (
@@ -818,15 +818,15 @@ export default function RoomShop({
                   ) : (
                     products
                       .filter((p) => p.collectionId === group.id)
-                      .slice(0, 4)
+                      .slice(0, 2)
                       .map((p) => <FurniturePreview key={p.id} product={p} />)
                   )}
                 </span>
-                <strong>{group.name}</strong>
+                <span className="shop-collection-label"><strong>{group.name}</strong>
                 <small>
-                  Вещей · {products.filter((p) => p.collectionId === group.id).length}{' '}
-                  <ArrowRight size={16} />
-                </small>
+                  Вещей: {products.filter((p) => p.collectionId === group.id).length}
+
+                </small></span><ArrowRight size={16} aria-hidden="true" />
               </button>
             ))}
           </div>
