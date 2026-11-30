@@ -2,7 +2,7 @@ import { levelProgress, skillXp, taskGoalIds, type Progress } from './progress';
 export type GraphKind='skill'|'task'|'milestone'|'goal';
 export const graphKindNames:Record<GraphKind,string>={skill:'Навык',task:'Задача',milestone:'Веха',goal:'Цель'};
 export type GraphNode={id:string;kind:GraphKind;skillId:string;title:string;color:string;xp:number;at:string;description:string;level?:number;minutes?:number|null;radius:number;status?:string};
-export type GraphEdge={source:string;target:string};
+export type GraphEdge={source:string;target:string;directed?:boolean};
 export type GraphContext={skill?:string;focus?:string};
 export const taskRadius=(xp:number)=>Math.max(10,Math.min(20,7+Math.sqrt(Math.max(0,xp))*1.5));
 export const skillNodeId=(id:string)=>`skill:${id}`;
@@ -23,13 +23,13 @@ export function progressGraph(state:Progress,context:GraphContext={},limit=50) {
     for(const e of events) {
       const task=state.tasks.find(t=>t.id===e.taskId)!;
       all.push({id:taskNodeId(e.taskId),kind:'task',skillId:skill.id,title:task.title,color:skill.color,xp:e.xp,at:e.at,description:task.description,minutes:e.minutes,radius:taskRadius(e.xp),status:'Выполнена'});
-      links.push({source:skillNodeId(skill.id),target:taskNodeId(e.taskId)});
+      links.push(task.parentTaskId?{source:taskNodeId(task.parentTaskId),target:taskNodeId(e.taskId),directed:true}:{source:skillNodeId(skill.id),target:taskNodeId(e.taskId)});
       for(const goalId of taskGoalIds(task))links.push({source:`goal:${goalId}`,target:taskNodeId(e.taskId)});
     }
     for(const task of state.tasks.filter(t=>t.skillId===skill.id&&!events.some(e=>e.taskId===t.id))) {
       const status=task.status==='planned'?'Запланирована':'В архиве';
       all.push({id:taskNodeId(task.id),kind:'task',skillId:skill.id,title:task.title,color:skill.color,xp:0,at:task.createdAt,description:task.description,radius:taskRadius(0),status});
-      links.push({source:skillNodeId(skill.id),target:taskNodeId(task.id)});
+      links.push(task.parentTaskId?{source:taskNodeId(task.parentTaskId),target:taskNodeId(task.id),directed:true}:{source:skillNodeId(skill.id),target:taskNodeId(task.id)});
       for(const goalId of taskGoalIds(task))links.push({source:`goal:${goalId}`,target:taskNodeId(task.id)});
     }
     for(const m of state.milestones.filter(m=>m.skillId===skill.id)) {
@@ -41,6 +41,7 @@ export function progressGraph(state:Progress,context:GraphContext={},limit=50) {
       for(const e of events.slice(0,sourceIndex+1))links.push({source:taskNodeId(e.taskId),target:id});
     }
   }
+  for(const link of state.taskLinks??[])links.push({source:taskNodeId(link.sourceId),target:taskNodeId(link.targetId),directed:true});
   const sorted=all.map((node,index)=>({node,index})).sort((a,b)=>b.node.at.localeCompare(a.node.at)||b.index-a.index).map(r=>r.node);
   const safeLimit=Math.max(2,Math.floor(limit));
   const visible=sorted.slice(0,safeLimit);

@@ -719,7 +719,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             onPractice={id=>{resident.sendSkill(id);setView('room');}}
             onCompleted={(message,id)=>{notifications.notify({kind:'info',title:'Шаг к новому мастерству',message});if(resident.mode==='auto')resident.reactSkill(id);}} />}
           {view === 'graph' && <ProgressGraph data={progress.data} loaded={progress.loaded} error={progress.error} context={graphContext}
-            onNavigate={context=>openGraph(context.skill,context.focus)} onRoom={()=>navigate('room')} onProgress={()=>navigate('progress')}/>}
+            onNavigate={context=>openGraph(context.skill,context.focus)} onRoom={()=>navigate('room')} onProgress={()=>navigate('progress')} command={progress.command}/>}
           <RoomShop active={view === 'shop'} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
             balance={r.room.balance} ownedCounts={ownedCounts} threshold={purchaseThreshold}
             busy={r.busy || !r.loaded} onNavigate={id => navigate('shop', id)} onInspect={product => setInspect({ product })}

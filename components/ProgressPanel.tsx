@@ -1,7 +1,7 @@
 'use client';
 import { browserId } from '@/lib/browser-id';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type FormEvent } from 'react';
-import { Archive, ArrowLeft, BookOpen, Check, Code2, Dumbbell, HardDrive, Languages, ListTodo, Music2, Palette, Pencil, Plus, Sprout, Trash2, TrendingUp, X } from 'lucide-react';
+import { Archive, ArrowLeft, BookOpen, Check, Code2, Dumbbell, GitBranch, HardDrive, Languages, ListTodo, Music2, Palette, Pencil, Plus, Sprout, Trash2, TrendingUp, X } from 'lucide-react';
 import { behaviors, difficulties, levelProgress, rewardTemplates, skillColors, skillIcons, skillTemplates, skillXp, taskGoalIds, type Difficulty, type Goal, type Skill, type SkillDraft, type Task, type TaskDraft } from '@/domain/progress';
 import type { useProgress } from '@/lib/use-progress';
 import { activityDescriptions, masteryNames, masteryOf, skillActivities, skillRewards } from '@/domain/skill-growth';
@@ -10,7 +10,7 @@ import ProgressGoals from './ProgressGoals';
 
 const icons = { book: BookOpen, code: Code2, dumbbell: Dumbbell, languages: Languages, palette: Palette, music: Music2, sprout: Sprout };
 const iconNames = { book: 'Книга', code: 'Код', dumbbell: 'Спорт', languages: 'Языки', palette: 'Рисование', music: 'Музыка', sprout: 'Росток' };
-type Modal = { kind: 'skill'; skill?: Skill; template?: SkillDraft } | { kind: 'task'; task?: Task } | { kind: 'complete' | 'delete'; task: Task } | { kind: 'archiveSkill'; skill: Skill };
+type Modal = { kind: 'skill'; skill?: Skill; template?: SkillDraft } | { kind: 'task'; task?: Task; parentTask?: Task } | { kind: 'complete' | 'delete'; task: Task } | { kind: 'archiveSkill'; skill: Skill };
 const dateLabel = (date: string) => new Date(date.length === 10 ? date + 'T12:00:00' : date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
 const styleFor = (color: string) => ({ '--skill-color': color }) as CSSProperties;
 
@@ -48,15 +48,16 @@ function SkillForm({ skill, template, busy, save, close }: { skill?: Skill; temp
   </form>;
 }
 
-function TaskForm({ task, skills, goals, initialSkill, busy, save, close }: { task?: Task; skills: Skill[]; goals:Goal[]; initialSkill: string; busy: boolean; save: (draft: TaskDraft) => Promise<void>; close: () => void }) {
-  const [draft, setDraft] = useState<TaskDraft>(task ? { ...task, goalIds: taskGoalIds(task) } : { title: '', skillId: initialSkill, difficulty: 'medium', description: '', dueDate: '', goalIds: [] });
+function TaskForm({ task, parentTask, skills, goals, initialSkill, busy, save, close }: { task?: Task; parentTask?:Task; skills: Skill[]; goals:Goal[]; initialSkill: string; busy: boolean; save: (draft: TaskDraft) => Promise<void>; close: () => void }) {
+  const [draft, setDraft] = useState<TaskDraft>(task ? { ...task, goalIds: taskGoalIds(task) } : { title: '', skillId: parentTask?.skillId??initialSkill, difficulty: 'medium', description: '', dueDate: '', goalIds: [], ...(parentTask?{parentTaskId:parentTask.id}:{}) });
   const completed = !!task && task.status !== 'planned';
   const selectedGoalIds = taskGoalIds(draft);
   const availableGoals = goals.filter(goal => goal.skillId === draft.skillId && (!goal.completedAt || selectedGoalIds.includes(goal.id)));
   return <form className="progress-form" onSubmit={e => { e.preventDefault(); void save(draft); }}>
     <label>Название задачи<input autoFocus required maxLength={160} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} placeholder="Какой маленький шаг сделаешь?" /></label>
-    <label>Навык<select required disabled={completed} value={draft.skillId} onChange={e => setDraft({ ...draft, skillId: e.target.value, goalId: undefined, goalIds: [] })}><option value="" disabled>Выбери навык</option>{skills.filter(s => !s.archived || s.id === task?.skillId).map(s => <option value={s.id} key={s.id}>{s.name}{s.archived ? ' (в архиве)' : ''}</option>)}</select></label>
-    <fieldset className="progress-goal-choices" disabled={completed}><legend>Цели задачи <span className="progress-optional">необязательно</span></legend><p className="progress-field-help">Один шаг можно связать с несколькими целями одного навыка.</p>{availableGoals.length ? availableGoals.map(goal => <label key={goal.id}><input type="checkbox" checked={selectedGoalIds.includes(goal.id)} onChange={e => { const goalIds = e.target.checked ? [...selectedGoalIds, goal.id] : selectedGoalIds.filter(id => id !== goal.id); setDraft({ ...draft, goalId: undefined, goalIds }); }} /><span>{goal.parentId ? '↳ ' : ''}{goal.title}{goal.completedAt ? ' · завершена' : ''}</span></label>) : <p className="progress-field-help">Для этого навыка пока нет открытых целей.</p>}</fieldset>
+    <label>Навык<select required disabled={completed||!!parentTask} value={draft.skillId} onChange={e => setDraft({ ...draft, skillId: e.target.value, goalId: undefined, goalIds: [] })}><option value="" disabled>Выбери навык</option>{skills.filter(s => !s.archived || s.id === task?.skillId||s.id===parentTask?.skillId).map(s => <option value={s.id} key={s.id}>{s.name}{s.archived ? ' (архив)' : ''}</option>)}</select></label>
+    {parentTask&&<p className="progress-subtask-parent"><GitBranch size={16}/>Подзадача для <strong>{parentTask.title}</strong></p>}
+    <fieldset className="progress-goal-choices" disabled={completed}><legend>Связать задачу с целями <span className="progress-optional">необязательно</span></legend><p className="progress-field-help">Отметь одну или несколько целей этого навыка.</p>{availableGoals.length ? availableGoals.map(goal => <label key={goal.id}><input type="checkbox" checked={selectedGoalIds.includes(goal.id)} onChange={e => { const goalIds = e.target.checked ? [...selectedGoalIds, goal.id] : selectedGoalIds.filter(id => id !== goal.id); setDraft({ ...draft, goalId: undefined, goalIds }); }} /><span>{goal.parentId ? '↳ ' : ''}{goal.title}{goal.completedAt ? ' · завершена' : ''}</span></label>) : <p className="progress-field-help">Сначала создай открытую цель в блоке «Цели» на этой странице.</p>}</fieldset>
     <fieldset disabled={completed}><legend>Сложность</legend><div className="progress-difficulties">{(Object.entries(difficulties) as [Difficulty, { label: string; xp: number }][]).map(([id, d]) => <label key={id}><input type="radio" name="difficulty" value={id} checked={draft.difficulty === id} onChange={() => setDraft({ ...draft, difficulty: id })} /><span>{d.label}<strong>{d.xp} XP</strong></span></label>)}</div></fieldset>
     <label>Описание <span className="progress-optional">необязательно</span><textarea rows={3} maxLength={2000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
     <label>Срок <span className="progress-optional">необязательно</span><input type="date" disabled={completed} value={draft.dueDate} onChange={e => setDraft({ ...draft, dueDate: e.target.value })} /></label>
@@ -88,17 +89,19 @@ export default function ProgressPanel({ progress, onPractice, onCompleted, onGra
   const activeSkills = data.skills.filter(s => !s.archived);
   const activities = skillActivities(data);
   const tasks = data.tasks.filter(t => (skillFilter === 'all' || t.skillId === skillFilter) && (statusFilter === 'all' || t.status === statusFilter)&&(goalFilter==='all'||(goalFilter==='none'?!taskGoalIds(t).length:taskGoalIds(t).includes(goalFilter)))).toReversed();
+  const taskRoots = tasks.filter(task => !task.parentTaskId || !tasks.some(parent => parent.id === task.parentTaskId));
   const close = () => { if (!busy) setModal(null); };
   const skillTasks = (id: string) => { setSkillFilter(id); setStatusFilter('planned'); setTab('tasks'); };
   const completed = data.completions.length;
   const totalXp = data.completions.reduce((sum, e) => sum + e.xp, 0);
   const showSuccess = (text: string) => { setFeedback(text); setModal(null); };
-  const modalTitle = modal?.kind === 'skill' ? modal.skill ? 'Изменить навык' : 'Новый навык' : modal?.kind === 'task' ? modal.task ? 'Изменить задачу' : 'Новая задача' : modal?.kind === 'complete' ? 'Шаг сделан?' : modal?.kind === 'delete' ? 'Удалить задачу?' : 'Убрать навык в архив?';
+  const modalTitle = modal?.kind === 'skill' ? modal.skill ? 'Изменить навык' : 'Новый навык' : modal?.kind === 'task' ? modal.task ? 'Изменить задачу' : modal.parentTask ? 'Новая подзадача' : 'Новая задача' : modal?.kind === 'complete' ? 'Шаг сделан?' : modal?.kind === 'delete' ? 'Удалить задачу?' : 'Убрать навык в архив?';
   if (!loaded) return <p role="status">Открываем твой прогресс…</p>;
   return <div className="progress-panel">
     <div className="page-heading"><div><h1 id="progress-panel-heading" tabIndex={-1}>Маленькие шаги.<br />Твой рост.</h1><p>Занимайся тем, что важно тебе. Каждый выполненный шаг добавляет опыт.</p></div></div>
     <div className="progress-summary" role="group" aria-label="Твоя статистика"><span><Sprout size={18} /><strong>{activeSkills.length}</strong><small>Навыков</small></span><span><Check size={18} /><strong>{completed}</strong><small>Завершено</small></span><span><TrendingUp size={18} /><strong>{totalXp}</strong><small>Всего XP</small></span></div>
     <a className="button secondary progress-graph-link" href="/graph" onClick={e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();onGraph();}}><TrendingUp size={17}/>Граф прогресса</a>
+    <ProgressGoals progress={progress} onGraph={onGraph}/>
     {error && !modal && <p className="progress-error" role="alert">{error}</p>}
     <div className="progress-feedback" role="status" aria-atomic="true">{feedback && <><Check size={18} /><span>{feedback}</span><button className="progress-icon-button" aria-label="Скрыть сообщение" onClick={() => setFeedback('')}><X size={16} /></button></>}</div>
     <div className="progress-section-heading"><div className="progress-section-actions"><div className="tabs" aria-label="Раздел развития"><button aria-pressed={tab === 'skills'} className={tab === 'skills' ? 'selected' : ''} onClick={() => setTab('skills')}>Навыки</button><button aria-pressed={tab === 'tasks'} className={tab === 'tasks' ? 'selected' : ''} onClick={() => setTab('tasks')}>Задачи</button><button aria-pressed={tab === 'rewards'} className={tab === 'rewards' ? 'selected' : ''} onClick={() => setTab('rewards')}>Награды</button></div>{tab!=='rewards' && <button className="button primary" disabled={busy} onClick={() => setModal(tab === 'skills' || activeSkills.length === 0 ? { kind: 'skill' } : { kind: 'task' })}><Plus size={16} />{tab === 'skills' || activeSkills.length === 0 ? 'Навык' : 'Задача'}</button>}</div></div>
@@ -120,28 +123,35 @@ export default function ProgressPanel({ progress, onPractice, onCompleted, onGra
       {data.skills.length > 0 && activeSkills.length === 0 && !archivedSkills && <p className="progress-hint">Все навыки в архиве. Покажи архивные, чтобы восстановить их, или создай новый.</p>}
     </>}
     {tab === 'tasks' && <>
-      <ProgressGoals progress={progress} onGraph={onGraph}/>
       <label className="progress-goal-filter">Цель<select value={goalFilter} onChange={e=>setGoalFilter(e.target.value)}><option value="all">Все цели и отдельные задачи</option><option value="none">Без цели</option>{data.goals?.map(g=><option key={g.id} value={g.id}>{g.parentId?'↳ ':''}{g.title}</option>)}</select></label>
       <div className="progress-filters"><label>Навык<select value={skillFilter} onChange={e => setSkillFilter(e.target.value)}><option value="all">Все навыки</option>{data.skills.map(s => <option key={s.id} value={s.id}>{s.name}{s.archived ? ' (архив)' : ''}</option>)}</select></label><label>Статус<select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="planned">Запланированы</option><option value="completed">Выполнены</option><option value="archived">В архиве</option><option value="all">Все задачи</option></select></label></div>
+      <p className="progress-task-filter-hint">Чтобы добавить подзадачу к готовому шагу, выбери статус «Выполнены» или «Все задачи».</p>
       {tasks.length === 0 && <section className="progress-empty"><ListTodo size={30} /><h2>{data.tasks.length ? 'Здесь пока нет задач' : 'Начни с одного шага'}</h2><p>{!activeSkills.length ? 'Сначала создай навык — к нему можно будет добавить задачу.' : data.tasks.length ? 'Выбери другой навык или статус, либо добавь новую задачу.' : 'Например, разобрать одну тему или прочитать главу. Выбери сложность — будущий XP виден заранее.'}</p></section>}
-      <div className="progress-task-list">{tasks.map(task => {
-        const skill = data.skills.find(s => s.id === task.skillId)!;
-        const event = data.completions.find(e => e.taskId === task.id);
-        const goalNames = taskGoalIds(task).map(id => data.goals?.find(goal => goal.id === id)?.title).filter((name): name is string => !!name);
-        return <article key={task.id} className="progress-task" style={styleFor(skill.color)}>
-          <div className="progress-task-main"><span className="progress-task-skill">{skill.name}{skill.archived ? ' · навык в архиве' : ''}</span><h2>{task.title}</h2>{task.description && <p className="progress-task-description">{task.description}</p>}<div className="progress-task-meta"><span>{difficulties[task.difficulty].label}</span><span>{event ? `+${event.xp} XP получено` : `+${difficulties[task.difficulty].xp} XP`}</span>{goalNames.length>0&&<span>Цели: {goalNames.join(', ')}</span>}{task.dueDate && <span>Срок: {dateLabel(task.dueDate)}</span>}{event && <span>Выполнено {dateLabel(event.at)}{event.minutes !== null ? ` · ${event.minutes} мин` : ''}</span>}{task.status === 'archived' && <span>В архиве</span>}</div></div>
-          <div className="progress-task-actions">{task.status === 'planned' && <button className="button primary" disabled={busy || skill.archived} onClick={() => setModal({ kind: 'complete', task })}><Check size={16} />Выполнить</button>}<button className="progress-icon-button" aria-label={`Изменить задачу ${task.title}`} onClick={() => setModal({ kind: 'task', task })}><Pencil size={16} /></button>{task.status === 'planned' ? <button className="progress-icon-button" aria-label={`Удалить задачу ${task.title}`} onClick={() => setModal({ kind: 'delete', task })}><Trash2 size={16} /></button> : task.status === 'completed' && <button className="progress-icon-button" disabled={busy} aria-label={`Архивировать задачу ${task.title}`} onClick={async () => { if (await command({ kind: 'archiveTask', id: task.id })) showSuccess('Задача в архиве. Опыт сохранён.'); }}><Archive size={16} /></button>}</div>
-        </article>;
+      <div className="progress-task-list">{taskRoots.map(root => {
+        const renderTask=(task:Task,depth=0):ReactNode=>{
+          const skill = data.skills.find(s => s.id === task.skillId)!;
+          const event = data.completions.find(e => e.taskId === task.id);
+          const goalNames = taskGoalIds(task).map(id => data.goals?.find(goal => goal.id === id)?.title).filter((name): name is string => !!name);
+          const children=tasks.filter(candidate=>candidate.parentTaskId===task.id);
+          return <div className={`progress-task-tree${depth?' is-subtask':''}`} key={task.id} style={styleFor(skill.color)}>
+            <article className="progress-task" style={styleFor(skill.color)}>
+              <div className="progress-task-main"><span className="progress-task-skill">{skill.name}{skill.archived ? ' · навык в архиве' : ''}{depth>0&&<span className="progress-subtask-badge">Подзадача</span>}</span><h2>{task.title}</h2>{task.description && <p className="progress-task-description">{task.description}</p>}<div className="progress-task-meta"><span>{difficulties[task.difficulty].label}</span><span>{event ? `+${event.xp} XP получено` : `+${difficulties[task.difficulty].xp} XP`}</span>{goalNames.length>0&&<span>Цели: {goalNames.join(', ')}</span>}{task.dueDate && <span>Срок: {dateLabel(task.dueDate)}</span>}{event && <span>Выполнено {dateLabel(event.at)}{event.minutes !== null ? ` · ${event.minutes} мин` : ''}</span>}{task.status === 'archived' && <span>В архиве</span>}</div></div>
+              <div className="progress-task-actions"><button className="button secondary progress-add-subtask" disabled={busy} onClick={()=>{setSkillFilter(task.skillId);setStatusFilter('all');setGoalFilter('all');setTab('tasks');setModal({kind:'task',parentTask:task});}}><GitBranch size={16}/>Добавить подзадачу</button>{task.status === 'planned' && <button className="button primary" disabled={busy || skill.archived} onClick={() => setModal({ kind: 'complete', task })}><Check size={16} />Выполнить</button>}<button className="progress-icon-button" aria-label={`Изменить задачу ${task.title}`} onClick={() => setModal({ kind: 'task', task })}><Pencil size={16} /></button>{task.status === 'planned' ? <button className="progress-icon-button" aria-label={`Удалить задачу ${task.title}`} onClick={() => setModal({ kind: 'delete', task })}><Trash2 size={16} /></button> : task.status === 'completed' && <button className="progress-icon-button" disabled={busy} aria-label={`Архивировать задачу ${task.title}`} onClick={async () => { if (await command({ kind: 'archiveTask', id: task.id })) showSuccess('Задача в архиве. Опыт сохранён.'); }}><Archive size={17} /></button>}</div>
+            </article>
+            {children.length>0&&<div className="progress-task-children">{children.map(child=>renderTask(child,depth+1))}</div>}
+          </div>;
+        };
+        return renderTask(root);
       })}</div>
     </>}
     <p className="progress-local-note"><HardDrive size={16} /><span>Прогресс сохраняется в этом браузере. Опыт навыков и монеты комнаты учитываются отдельно.</span></p>
     {modal && <ProgressDialog title={modalTitle} close={close}>
       {error && <p className="progress-error" role="alert">{error}</p>}
       {modal.kind === 'skill' && <SkillForm skill={modal.skill} template={modal.template} busy={busy} close={close} save={async draft => { if (await command(modal.skill ? { kind: 'editSkill', id: modal.skill.id, draft } : { kind: 'addSkill', id: browserId(), draft })) showSuccess(modal.skill ? 'Навык обновлён.' : `Навык «${draft.name.trim()}» создан. Добавь первый шаг во вкладке «Задачи».`); }} />}
-      {modal.kind === 'task' && <TaskForm task={modal.task} skills={data.skills} goals={data.goals??[]} initialSkill={activeSkills.some(s => s.id === skillFilter) ? skillFilter : activeSkills[0]?.id ?? ''} busy={busy} close={close} save={async draft => {
+      {modal.kind === 'task' && <TaskForm task={modal.task} parentTask={modal.parentTask} skills={data.skills} goals={data.goals??[]} initialSkill={activeSkills.some(s => s.id === skillFilter) ? skillFilter : activeSkills[0]?.id ?? ''} busy={busy} close={close} save={async draft => {
         if (await command(modal.task ? { kind: 'editTask', id: modal.task.id, draft } : { kind: 'addTask', id: browserId(), draft, at: new Date().toISOString() })) {
-          if (!modal.task) { setSkillFilter(draft.skillId); setStatusFilter('planned');setGoalFilter('all'); }
-          showSuccess(modal.task ? 'Задача обновлена.' : 'Новый шаг запланирован.');
+          if (!modal.task) { setSkillFilter(draft.skillId); setStatusFilter(modal.parentTask?'all':'planned');setGoalFilter('all'); }
+          showSuccess(modal.task ? 'Задача обновлена.' : modal.parentTask?'Подзадача добавлена.':'Новый шаг запланирован.');
         }
       }} />}
       {modal.kind === 'complete' && <CompleteForm task={modal.task} skill={data.skills.find(s => s.id === modal.task.skillId)!} busy={busy} close={close} save={async minutes => {
