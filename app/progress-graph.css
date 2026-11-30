@@ -9,7 +9,7 @@
 .progress-goal-row p {font-size:13px;line-height:1.6;color:var(--color-secondary);margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere;}
 .progress-goal-filter {display:grid;gap:8px;font-size:14px;margin-bottom:16px;}
 .progress-goal-filter select {min-height:48px;border:1px solid var(--border-control);border-radius:12px;background:var(--color-inset);color:var(--color-text);padding:12px;width:100%;}
-.immersive[data-view="graph"] .main {width:min(1100px,calc(100% - 48px));}
+.immersive[data-view="graph"] .main {width:min(1600px,calc(100% - 48px));}
 .graph-page {color:var(--color-text);}
 .graph-explorer {display:grid;gap:18px;align-items:start;}
 .graph-filter-bar {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0 18px;}
@@ -59,3 +59,18 @@
 .graph-page :is(button,a,input,select,svg):focus-visible {outline:var(--focus-ring);outline-offset:3px;}
 @media(max-width:768px) {.immersive[data-view="graph"] .main {width:100%;}.graph-filter-bar {grid-template-columns:1fr;}.graph-full-list {padding:16px;}.graph-card-facts {flex-direction:column;gap:8px;}}
 @container panel (min-width:900px) {.graph-explorer {grid-template-columns:minmax(0,1fr) 300px;}.graph-node-card {max-height:650px;overflow:auto;}}
+.immersive[data-view="graph"] .main .graph-page .page-heading {align-items:center;}
+.graph-page-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.graph-page-actions .button {min-height:44px;}
+.graph-filter-bar {align-items:end;gap:16px;margin:24px 0 20px;}
+.graph-legend {gap:8px;margin-bottom:16px;}
+.graph-legend>span {min-height:36px;padding:6px 10px;border:1px solid var(--border-control);border-radius:var(--radius-pill);background:var(--color-card);font-size:13px;}
+.graph-list-toggle {display:inline-flex;align-items:center;gap:9px;margin-top:16px;font-weight:500;}
+.graph-list-toggle>span {color:var(--color-secondary);font-size:13px;font-variant-numeric:tabular-nums;}
+.graph-zoom-controls {gap:6px;padding:6px;}
+.graph-zoom-controls button {min-width:44px;min-height:44px;}
+@media(max-width:768px) {
+  .immersive[data-view="graph"] .main .graph-page .page-heading {grid-template-columns:minmax(0,1fr);gap:14px;}
+  .graph-page-actions {grid-column:1/-1;}
+  .graph-page-actions .button {flex:1;}
+}

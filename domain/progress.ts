@@ -6,13 +6,20 @@ export const skillColors = ['#c3b1d4', '#a6c7b1', '#e8b68c', '#9bbfe2', '#dfaabd
 export const rewardTemplates = { laptop: 'Ноутбук', globe: 'Глобус', books: 'Книги', dumbbells: 'Гантели', plant: 'Растение' } as const;
 export type SkillDraft = { name: string; color: string; icon: typeof skillIcons[number]; behavior: keyof typeof behaviors; reward: keyof typeof rewardTemplates };
 export type Skill = SkillDraft & { id: string; archived: boolean };
-export type Goal = { id: string; title: string; skillId: string; description: string; createdAt: string; completedAt?: string };
-export type TaskDraft = { title: string; skillId: string; difficulty: Difficulty; description: string; dueDate: string; goalId?: string };
+export type Goal = { id: string; title: string; skillId: string; description: string; createdAt: string; completedAt?: string; parentId?: string };
+export type TaskDraft = { title: string; skillId: string; difficulty: Difficulty; description: string; dueDate: string; goalId?: string; goalIds?: string[] };
 export type Task = TaskDraft & { id: string; createdAt: string; status: 'planned' | 'completed' | 'archived' };
 export type Completion = { taskId: string; skillId: string; xp: number; minutes: number | null; at: string; rulesVersion: 1 };
 export type Milestone = { skillId: string; level: number; taskId: string; at: string; reward?: SkillDraft['reward'] };
 export type Progress = { version: 1; revision: number; skills: Skill[]; tasks: Task[]; completions: Completion[]; milestones: Milestone[]; displayedRewards?: string[]; goals?: Goal[] };
 export const initialProgress = (): Progress => ({ version: 1, revision: 0, skills: [], tasks: [], completions: [], milestones: [] });
+export const taskGoalIds = (task: Pick<TaskDraft, 'goalId' | 'goalIds'>): string[] => [...new Set(task.goalIds ?? (task.goalId ? [task.goalId] : []))];
+export function goalBranchIds(goals: Goal[] | undefined, id: string): Set<string> {
+  const branch = new Set([id]);
+  let changed = true;
+  while (changed) { changed = false; for (const goal of goals ?? []) if (goal.parentId && branch.has(goal.parentId) && !branch.has(goal.id)) { branch.add(goal.id); changed = true; } }
+  return branch;
+}
 export const skillTemplates: SkillDraft[] = [
   { name: 'Программирование', icon: 'code', color: skillColors[0], behavior: 'desk', reward: 'laptop' },
   { name: 'Английский', icon: 'languages', color: skillColors[3], behavior: 'study', reward: 'globe' },
@@ -39,18 +46,22 @@ function validTask(state: Progress, draft: TaskDraft) {
   if (!Object.hasOwn(difficulties, draft.difficulty)) fail('Выбери сложность задачи.');
   if (draft.description.length > 2000) fail('Описание должно быть не длиннее 2000 символов.');
   if (!validDate(draft.dueDate)) fail('Проверь дату задачи.');
-  if (draft.goalId) {
-    const goal = state.goals?.find(g=>g.id===draft.goalId);
-    if(!goal || goal.skillId!==draft.skillId) fail('Задача должна наследовать навык своей цели.');
-    if(goal.completedAt) fail('Эта цель уже завершена.');
+  const goalIds=taskGoalIds(draft);
+  if(goalIds.length>12)fail('К одной задаче можно привязать не больше 12 целей.');
+  for(const id of goalIds) {
+    const goal=state.goals?.find(g=>g.id===id);
+    if(!goal || goal.skillId!==draft.skillId) fail('Задача и все её цели должны относиться к одному навыку.');
+    if(goal.completedAt) fail('Сними завершённую цель перед добавлением задачи.');
   }
-  return { ...draft, title: draft.title.trim(), description: draft.description.trim() };
+  const rest={...draft};
+  delete rest.goalId;
+  return { ...rest, goalIds, title: draft.title.trim(), description: draft.description.trim() };
 }
 function validDate(value: string) {
   return value === '' || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value);
 }
 export type ProgressCommand =
-  | { kind: 'addGoal'; id: string; title: string; skillId: string; description: string; at: string }
+  | { kind: 'addGoal'; id: string; title: string; skillId: string; description: string; at: string; parentId?: string }
   | { kind: 'completeGoal'; id: string; at: string }
   | { kind: 'addSkill'; id: string; draft: SkillDraft }
   | { kind: 'editSkill'; id: string; draft: SkillDraft }
@@ -68,13 +79,17 @@ export function progressCommand(state: Progress, command: ProgressCommand): Prog
     if(state.goals?.some(g=>g.id===command.id))return state;
     if(!command.title.trim() || command.title.trim().length>160 || command.description.length>2000)fail('Укажи название цели до 160 символов и описание до 2000 символов.');
     if(!state.skills.some(s=>s.id===command.skillId&&!s.archived))fail('Выбери активный навык.');
-    next={...state,goals:[...(state.goals??[]),{id:command.id,title:command.title.trim(),skillId:command.skillId,description:command.description.trim(),createdAt:command.at}]};
+    const parent=command.parentId?state.goals?.find(g=>g.id===command.parentId):undefined;
+    if(command.parentId&&(!parent||parent.skillId!==command.skillId||parent.completedAt))fail('Вложенную цель можно создать только внутри активной цели того же навыка.');
+    next={...state,goals:[...(state.goals??[]),{id:command.id,title:command.title.trim(),skillId:command.skillId,description:command.description.trim(),createdAt:command.at,...(command.parentId?{parentId:command.parentId}:{})}]};
   } else if(command.kind==='completeGoal') {
     const goal=state.goals?.find(g=>g.id===command.id);
     if(!goal)fail('Цель больше не существует.');
     if(goal.completedAt)return state;
-    const tasks=state.tasks.filter(t=>t.goalId===goal.id);
-    if(!tasks.length || tasks.some(t=>t.status==='planned'))fail('Сначала выполни все задачи цели.');
+    const branch=goalBranchIds(state.goals,goal.id);
+    const tasks=state.tasks.filter(t=>taskGoalIds(t).some(id=>branch.has(id)));
+    const children=(state.goals??[]).filter(g=>g.parentId===goal.id);
+    if((!tasks.length&&!children.length)||tasks.some(t=>t.status==='planned')||children.some(g=>!g.completedAt))fail('Сначала выполни задачи и вложенные цели.');
     next={...state,goals:state.goals!.map(g=>g.id===goal.id?{...g,completedAt:command.at}:g)};
   } else if (command.kind === 'displayReward') {
     const available = command.id === 'trophy' ? state.milestones.some(m => m.level === 9) : state.milestones.some(m => `${m.skillId}:${m.level}` === command.id);
@@ -113,8 +128,8 @@ export function progressCommand(state: Progress, command: ProgressCommand): Prog
       }
       next = { ...state, tasks: state.tasks.map(t => t.id === task.id ? { ...t, status: 'completed' } : t), completions: [...state.completions, { taskId: task.id, skillId: task.skillId, xp, minutes: command.minutes, at: command.at, rulesVersion: 1 }], milestones };
     } else if (command.kind === 'editTask') {
-      if (task.status !== 'planned' && (task.skillId !== command.draft.skillId || task.difficulty !== command.draft.difficulty || task.dueDate !== command.draft.dueDate || task.goalId !== command.draft.goalId)) fail('У выполненной задачи можно менять только название и описание.');
-      const draft = task.status === 'planned' ? validTask(state, command.draft) : validTask({ ...state, skills: state.skills.map(s => s.id === task.skillId ? { ...s, archived: false } : s), goals:state.goals?.map(g=>g.id===task.goalId?{...g,completedAt:undefined}:g) }, command.draft);
+      if (task.status !== 'planned' && (task.skillId !== command.draft.skillId || task.difficulty !== command.draft.difficulty || task.dueDate !== command.draft.dueDate || taskGoalIds(task).join('|') !== taskGoalIds(command.draft).join('|'))) fail('У выполненной задачи можно менять только название и описание.');
+      const draft = task.status === 'planned' ? validTask(state, command.draft) : validTask({ ...state, skills: state.skills.map(s => s.id === task.skillId ? { ...s, archived: false } : s), goals:state.goals?.map(g=>taskGoalIds(task).includes(g.id)?{...g,completedAt:undefined}:g) }, command.draft);
       next = { ...state, tasks: state.tasks.map(t => t.id === task.id ? { ...t, ...draft } : t) };
     } else if (command.kind === 'deleteTask') {
       if (task.status !== 'planned') fail('Удалять можно только незавершённые задачи.');
@@ -141,10 +156,12 @@ export function parseProgress(raw: string | null): Progress {
     if(s.goals!==undefined) {
       if(!Array.isArray(s.goals)||!ids(s.goals))throw Error();
       for(const goal of s.goals)if(typeof goal.title!=='string'||!goal.title.trim()||goal.title.length>160||typeof goal.description!=='string'||goal.description.length>2000||!s.skills.some(skill=>skill.id===goal.skillId)||!timestamp(goal.createdAt)||(goal.completedAt!==undefined&&!timestamp(goal.completedAt)))throw Error();
+      for(const goal of s.goals)if(goal.parentId){const parent=s.goals.find(g=>g.id===goal.parentId);if(!parent||parent.id===goal.id||parent.skillId!==goal.skillId)throw Error();}
+      for(const goal of s.goals){const seen=new Set<string>();let current:Goal|undefined=goal;while(current?.parentId){if(seen.has(current.id))throw Error();seen.add(current.id);current=s.goals.find(g=>g.id===current!.parentId);}}
     }
     const validationState={...allActive,goals:s.goals?.map(g=>({...g,completedAt:undefined}))};
     for (const task of s.tasks) { validTask(validationState, task); if (!['planned', 'completed', 'archived'].includes(task.status) || !timestamp(task.createdAt)) throw Error(); }
-    if(s.goals?.some(g=>g.completedAt&&(!s.tasks.some(t=>t.goalId===g.id)||s.tasks.some(t=>t.goalId===g.id&&t.status==='planned'))))throw Error();
+    for(const goal of s.goals??[])if(goal.completedAt){const branch=goalBranchIds(s.goals,goal.id),tasks=s.tasks.filter(t=>taskGoalIds(t).some(id=>branch.has(id))),children=s.goals.filter(g=>g.parentId===goal.id);if((!tasks.length&&!children.length)||tasks.some(t=>t.status==='planned')||children.some(g=>!g.completedAt))throw Error();}
     if (new Set(s.completions.map(e => e.taskId)).size !== s.completions.length) throw Error();
     for (const e of s.completions) {
       const task = s.tasks.find(t => t.id === e.taskId);

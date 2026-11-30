@@ -1,6 +1,6 @@
-import { levelProgress, skillXp, type Progress } from './progress';
+import { levelProgress, skillXp, taskGoalIds, type Progress } from './progress';
 export type GraphKind='skill'|'task'|'milestone'|'goal';
-export const graphKindNames:Record<GraphKind,string>={skill:'Навык',task:'Выполненная задача',milestone:'Веха',goal:'Цель'};
+export const graphKindNames:Record<GraphKind,string>={skill:'Навык',task:'Задача',milestone:'Веха',goal:'Цель'};
 export type GraphNode={id:string;kind:GraphKind;skillId:string;title:string;color:string;xp:number;at:string;description:string;level?:number;minutes?:number|null;radius:number;status?:string};
 export type GraphEdge={source:string;target:string};
 export type GraphContext={skill?:string;focus?:string};
@@ -15,15 +15,22 @@ export function progressGraph(state:Progress,context:GraphContext={},limit=50) {
     const xp=skillXp(state,skill.id),level=levelProgress(xp).level;
     const events=state.completions.filter(e=>e.skillId===skill.id);
     all.push({id:skillNodeId(skill.id),kind:'skill',skillId:skill.id,title:skill.name,color:skill.color,xp,level,at:events.at(-1)?.at??'',description:skill.archived?'Навык в архиве. История сохранена.':'Опыт складывается из выполненных задач этого навыка.',radius:25});
-    for(const goal of state.goals?.filter(g=>g.skillId===skill.id)??[]) {
+    const skillGoals=state.goals?.filter(g=>g.skillId===skill.id)??[];
+    for(const goal of skillGoals) {
       all.push({id:`goal:${goal.id}`,kind:'goal',skillId:skill.id,title:goal.title,color:skill.color,xp:0,at:goal.completedAt??goal.createdAt,description:goal.description,radius:19,status:goal.completedAt?'Завершена':'В работе'});
-      links.push({source:skillNodeId(skill.id),target:`goal:${goal.id}`});
+      links.push({source:goal.parentId?`goal:${goal.parentId}`:skillNodeId(skill.id),target:`goal:${goal.id}`});
     }
     for(const e of events) {
       const task=state.tasks.find(t=>t.id===e.taskId)!;
-      all.push({id:taskNodeId(e.taskId),kind:'task',skillId:skill.id,title:task.title,color:skill.color,xp:e.xp,at:e.at,description:task.description,minutes:e.minutes,radius:taskRadius(e.xp)});
+      all.push({id:taskNodeId(e.taskId),kind:'task',skillId:skill.id,title:task.title,color:skill.color,xp:e.xp,at:e.at,description:task.description,minutes:e.minutes,radius:taskRadius(e.xp),status:'Выполнена'});
       links.push({source:skillNodeId(skill.id),target:taskNodeId(e.taskId)});
-      if(task.goalId)links.push({source:`goal:${task.goalId}`,target:taskNodeId(e.taskId)});
+      for(const goalId of taskGoalIds(task))links.push({source:`goal:${goalId}`,target:taskNodeId(e.taskId)});
+    }
+    for(const task of state.tasks.filter(t=>t.skillId===skill.id&&!events.some(e=>e.taskId===t.id))) {
+      const status=task.status==='planned'?'Запланирована':'В архиве';
+      all.push({id:taskNodeId(task.id),kind:'task',skillId:skill.id,title:task.title,color:skill.color,xp:0,at:task.createdAt,description:task.description,radius:taskRadius(0),status});
+      links.push({source:skillNodeId(skill.id),target:taskNodeId(task.id)});
+      for(const goalId of taskGoalIds(task))links.push({source:`goal:${goalId}`,target:taskNodeId(task.id)});
     }
     for(const m of state.milestones.filter(m=>m.skillId===skill.id)) {
       const id=milestoneNodeId(skill.id,m.level);

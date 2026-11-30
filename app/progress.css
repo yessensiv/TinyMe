@@ -103,6 +103,67 @@
 .skill-reward-art svg {flex-shrink:0;}
 .skill-reward-card h3 {margin:0;font-size:18px;line-height:1.4;overflow-wrap:anywhere;}
 .skill-reward-card p {margin:0;overflow-wrap:anywhere;}
+
+/* Development page refinements. All colors come from the existing design tokens. */
+.progress-panel .page-heading {margin-bottom:var(--space-5);}
+.progress-summary {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 0 20px;border-bottom:1px solid var(--border-control);}
+.progress-summary>span {display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;align-items:center;column-gap:10px;padding:12px;background:var(--color-card);border:1px solid var(--border-subtle);border-radius:var(--radius-12);color:var(--color-secondary);}
+.progress-summary>span>svg {grid-row:1/3;color:var(--color-accent);}
+.progress-summary strong {font-size:20px;line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums;color:var(--color-text);}
+.progress-summary small {font-size:13px;line-height:1.4;}
+.progress-graph-link {display:inline-flex;margin-top:12px;min-height:40px;}
+.progress-section-heading {justify-content:flex-start;margin:16px 0;}
+.progress-section-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.progress-section-heading .tabs button {min-height:44px;cursor:pointer;transition:background var(--duration-fast) var(--ease-cozy),color var(--duration-fast) var(--ease-cozy),border-color var(--duration-fast) var(--ease-cozy);}
+.progress-section-heading .tabs button.selected {color:var(--color-text);background:var(--color-accent-soft);border-color:var(--color-accent);box-shadow:inset 0 -2px 0 var(--color-accent);}
+.progress-skill {border-radius:var(--radius-16);}
+.progress-skill progress {height:9px;border-radius:var(--radius-pill);}
+.progress-skill progress::-webkit-progress-value,.progress-skill progress::-webkit-progress-bar {border-radius:var(--radius-pill);}
+.progress-icon-button {min-width:44px;min-height:44px;}
+.progress-archive-toggle {display:inline-flex;align-items:center;gap:10px;color:var(--color-text);font-size:14px;margin-bottom:16px;min-height:44px;cursor:pointer;}
+.progress-archive-toggle input {position:absolute;width:1px;height:1px;opacity:0;}
+.progress-switch-track {width:42px;height:24px;flex:none;padding:3px;border:1px solid var(--border-control);border-radius:var(--radius-pill);background:var(--color-inset);transition:background var(--duration-fast) var(--ease-cozy),border-color var(--duration-fast) var(--ease-cozy);}
+.progress-switch-track>span {display:block;width:16px;height:16px;border-radius:var(--radius-pill);background:var(--color-secondary);transition:transform var(--duration-fast) var(--ease-cozy),background var(--duration-fast) var(--ease-cozy);}
+.progress-archive-toggle input:checked+.progress-switch-track {background:var(--color-accent-soft);border-color:var(--color-accent);}
+.progress-archive-toggle input:checked+.progress-switch-track>span {transform:translateX(18px);background:var(--color-accent);}
+.progress-archive-toggle input:focus-visible+.progress-switch-track {outline:var(--focus-ring);outline-offset:3px;}
+.progress-hint {font-size:14px;line-height:1.6;}
+.skill-mastery {gap:8px;margin-top:16px;padding-top:14px;}
+.skill-mastery>strong {font-size:15px;}
+.skill-mastery>p {font-size:14px;line-height:1.55;}
+.progress-skill-details {display:grid;gap:8px;color:var(--color-secondary);font-size:13px;line-height:1.55;}
+.progress-skill-details summary {width:fit-content;min-height:40px;display:flex;align-items:center;color:var(--color-accent);cursor:pointer;}
+.progress-skill-details p {margin:0;}
+.progress-skill-details .button {justify-self:start;}
+.progress-skill-footer .button {min-height:44px;}
+.progress-field-help {font-size:13px;line-height:1.45;color:var(--color-secondary);}
+.progress-form-error {margin:-12px 0 0;color:var(--color-danger);font-size:14px;line-height:1.5;}
+.progress-goal-choices {display:grid;gap:6px;padding:0;margin:0;border:0;min-width:0;}
+.progress-goal-choices legend {padding:0;margin:0 0 4px;font-size:14px;}
+.progress-goal-choices>.progress-field-help {margin-bottom:4px;}
+.progress-form .progress-goal-choices>label {display:flex;flex-direction:row;align-items:center;gap:10px;min-height:40px;color:var(--color-text);cursor:pointer;}
+.progress-form .progress-goal-choices input[type=checkbox] {width:20px;height:20px;min-height:20px;flex:none;margin:0;padding:0;accent-color:var(--color-accent);}
+.progress-goal-row.is-nested-goal {border-inline-start:2px solid var(--color-accent);padding-inline-start:14px;}
+.progress-panel :is(button,a) {cursor:pointer;transition:background var(--duration-fast) var(--ease-cozy),color var(--duration-fast) var(--ease-cozy),border-color var(--duration-fast) var(--ease-cozy);}
+.progress-panel :is(button,a):focus-visible,.progress-dialog :is(button,input,select,textarea):focus-visible {outline:var(--focus-ring);outline-offset:3px;}
+.progress-dialog button:disabled,.progress-panel button:disabled {opacity:.5;cursor:not-allowed;}
+@media(max-width:480px) {
+  .progress-summary {gap:6px;}
+  .progress-summary>span {padding:10px 8px;column-gap:6px;}
+  .progress-summary>span>svg {width:15px;height:15px;}
+  .progress-summary strong {font-size:17px;}
+  .progress-summary small {font-size:12px;}
+  .progress-section-heading,.progress-section-actions {width:100%;}
+  .progress-section-actions {gap:8px;}
+  .progress-section-actions .tabs {flex:1;justify-content:space-between;}
+  .progress-section-actions .tabs button {padding-inline:10px;}
+  .progress-section-actions>.button {padding-inline:12px;}
+  .progress-skill {padding:16px;}
+  .progress-skill-footer {align-items:flex-start;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .progress-panel *, .progress-dialog * {scroll-behavior:auto!important;transition-duration:0.01ms!important;animation-duration:0.01ms!important;}
+}
 .skill-reward-card>.button {min-height:44px;margin-top:4px;}
 .skill-reward-card.is-locked .skill-reward-art>svg:first-child {filter:grayscale(1);opacity:.5;}
 .resident-skill-actions {display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;}
