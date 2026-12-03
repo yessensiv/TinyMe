@@ -100,10 +100,10 @@
 .lead { margin: 12px 0 24px; }
 .note { margin: 12px 0 0; font-size: 12px; }
 
-.fields, .roles { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+.fields { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
 .fields { display: grid; gap: 14px; }
 .field { display: grid; gap: 6px; min-inline-size: 0; }
-.field label, .roles legend { font-size: 13px; font-weight: 580; }
+.field label { font-size: 13px; font-weight: 580; }
 .control {
   display: flex;
   align-items: center;
@@ -201,21 +201,6 @@
 }
 .switch a { display: inline-flex; align-items: center; min-block-size: 36px; color: var(--color-accent); font-weight: 620; margin-inline-start: 4px; }
 .switch a:hover { text-decoration: underline; text-underline-offset: 4px; }
-
-.roles { display: flex; gap: 8px; flex-wrap: wrap; }
-.roles legend { margin-block-end: 8px; }
-.roles label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  min-block-size: 40px;
-  font-size: 12px;
-  border: 1px solid var(--border-control);
-  border-radius: 9px;
-  cursor: pointer;
-}
-.roles label[data-selected='true'] { border-color: var(--color-accent); background: var(--color-accent-soft); }
 
 @media (max-width: 760px) {
   .page { padding-inline: max(16px, env(safe-area-inset-left)); gap: 18px; grid-template-rows: auto auto; align-content: start; }

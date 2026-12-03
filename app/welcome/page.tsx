@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, CloudRain, DoorOpen, Headphones, Moon, Sun, Sunset, Users } from "lucide-react";
+import { ArrowRight, CalendarCheck, CloudRain, CloudSun, DoorOpen, Moon, Music2, Sparkles, Sun, Sunset } from "lucide-react";
 import styles from "../home.module.css";
 
 const scenes = [
@@ -10,10 +10,25 @@ const scenes = [
   { id: "night", image: "night-clear", label: "Ночь", icon: Moon },
 ] as const;
 
-const showroom = [
-  { id: "armchair-boucle", title: "Кресло «Букле»", type: "Мебель" },
-  { id: "lamp-petal", title: "Торшер «Лепесток»", type: "Свет" },
-  { id: "plant-monstera", title: "Монстера", type: "Растения" },
+const practices = [
+  {
+    number: "01",
+    title: "Отмечай маленькие шаги",
+    text: "Возвращайся к важным для себя привычкам и замечай, как регулярные действия складываются в устойчивый ритм.",
+    icon: CalendarCheck,
+  },
+  {
+    number: "02",
+    title: "Создай своё пространство",
+    text: "Меняй атмосферу комнаты под себя: пусть за окном будет ясное утро, дождливый день или тихая ночь.",
+    icon: CloudSun,
+  },
+  {
+    number: "03",
+    title: "Поддерживай свой поток",
+    text: "Включай музыку для фокуса и отдыха, делись находками и вдохновляйся идеями сообщества.",
+    icon: Music2,
+  },
 ] as const;
 
 export default function WelcomePage() {
@@ -26,7 +41,7 @@ export default function WelcomePage() {
             <span>tiny me<span>.</span></span>
           </Link>
           <nav className={styles.nav} aria-label="Разделы TinyMe">
-            <Link href="/catalog">Каталог</Link>
+            <a href="#your-rhythm">Привычки</a>
             <Link href="/community">Сообщество</Link>
             <Link href="/login?next=%2Froom" className={styles.login}>Войти</Link>
           </nav>
@@ -35,18 +50,16 @@ export default function WelcomePage() {
         <main id="main-content" tabIndex={-1}>
           <section className={`${styles.container} ${styles.hero}`} aria-labelledby="home-title">
             <div className={styles.copy}>
-              <h1 id="home-title"><span>Комната</span> <span>для себя.</span></h1>
-              <p>Расставляй мебель, слушай любимую музыку и меняй погоду за окном. Здесь всё в твоём ритме.</p>
+              <h1 id="home-title"><span>Привычки</span> <span>в своём</span> <span>ритме.</span></h1>
+              <p>Отмечай важные для себя шаги и возвращайся к ним в комнате, которая подстраивается под твоё настроение. Тихое место, чтобы сосредоточиться, выдохнуть и продолжать.</p>
               <div className={styles.actions}>
-                <Link className={styles.primary} href="/register">Создать аккаунт <ArrowRight size={19} aria-hidden="true"/></Link>
-                <a className={styles.secondary} href="#room-preview">Попробовать демо <ArrowDown size={15} aria-hidden="true"/></a>
+                <Link className={styles.primary} href="/register">Начать свой ритм <ArrowRight size={19} aria-hidden="true"/></Link>
               </div>
             </div>
 
             <figure className={styles.preview} id="room-preview">
               <div className={styles.scene} role="img" aria-label="Изометрическая комната с рабочим столом, кроватью и диваном">
                 <div className={styles.halo} aria-hidden="true" />
-                <div className={styles.rain} aria-hidden="true" />
                 {scenes.map(({ id, image }) => (
                   <Image key={id} src={`/landing/${image}.webp`} data-scene={id} className={styles.roomImage}
                     alt="" width={1040} height={850}
@@ -66,24 +79,26 @@ export default function WelcomePage() {
             </figure>
           </section>
 
-          <section className={styles.showroom} aria-labelledby="showroom-title">
+          <section className={styles.habits} id="your-rhythm" aria-labelledby="habits-title">
             <div className={styles.container}>
-              <div className={styles.sectionHeading}>
-                <h2 id="showroom-title">Уют в деталях.</h2>
-                <Link className={styles.textLink} href="/catalog">Смотреть каталог <ArrowUpRight size={18} aria-hidden="true"/></Link>
+              <div className={styles.habitHeading}>
+                <span className={styles.eyebrow}><Sparkles size={15} aria-hidden="true"/>Место для твоих маленьких шагов</span>
+                <h2 id="habits-title">Понемногу — и по-своему.</h2>
+                <p>TinyMe помогает бережно возвращаться к тому, что важно именно тебе. Без спешки: один день и один шаг за раз.</p>
               </div>
-              <div className={styles.items}>
-                {showroom.map(({ id, title, type }) => (
-                  <Link className={styles.item} key={id} href={`/catalog/${id}`}>
-                    <div className={styles.itemArt}>
-                      <Image src={`/landing/showroom-${id}.webp`} alt="" width={480} height={480} unoptimized/>
-                    </div>
-                    <div className={styles.itemLabel}>
-                      <div><span>{type}</span><h3>{title}</h3></div>
-                      <ArrowUpRight size={20} aria-hidden="true"/>
-                    </div>
-                  </Link>
+              <div className={styles.habitGrid}>
+                {practices.map(({ number, title, text, icon: Icon }) => (
+                  <article className={styles.habitCard} key={number}>
+                    <div className={styles.habitMeta}><span>{number}</span><Icon size={21} aria-hidden="true"/></div>
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                  </article>
                 ))}
+              </div>
+              <div className={styles.habitNote}>
+                <span aria-hidden="true" />
+                <p>Твоя комната. Твои привычки. Твой темп.</p>
+                <Link href="/register">Создать своё место <ArrowRight size={17} aria-hidden="true"/></Link>
               </div>
             </div>
           </section>
@@ -93,17 +108,8 @@ export default function WelcomePage() {
               <Image src="/landing/showroom-record-warm.webp" alt="" width={480} height={480} unoptimized/>
             </div>
             <div className={styles.listenCopy}>
-              <h2 id="listen-title">В своём ритме.</h2>
-              <p>Собери плейлист для работы или тихого вечера. А если ищешь идеи для комнаты, загляни в подборки других участников.</p>
-              <Link href="/room?view=music"><Headphones size={19} aria-hidden="true"/>Включить музыку <ArrowRight size={17} aria-hidden="true"/></Link>
-              <Link href="/community"><Users size={19} aria-hidden="true"/>Подборки сообщества <ArrowRight size={17} aria-hidden="true"/></Link>
-            </div>
-          </section>
-
-          <section className={styles.closing} aria-labelledby="closing-title">
-            <div className={`${styles.container} ${styles.closingInner}`}>
-              <h2 id="closing-title">Собери своё место.</h2>
-              <Link className={styles.primary} href="/register">Создать аккаунт <ArrowRight size={19} aria-hidden="true"/></Link>
+              <h2 id="listen-title">Звук твоего дня.</h2>
+              <p>Подбери музыку для сосредоточенной работы, спокойной паузы или вечернего отдыха. А в сообществе — делись находками, знакомься с идеями других и находи вдохновение для своего пространства.</p>
             </div>
           </section>
         </main>

@@ -2,12 +2,10 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, UserRound } from 'lucide-react';
-import { accountsKey, localAuthEvent, loginLocal, registerLocal, startLocalSession, type LocalRole } from '@/lib/local-auth';
+import { accountsKey, localAuthEvent, loginLocal, registerLocal, startLocalSession } from '@/lib/local-auth';
 import { communityCloud } from '@/lib/community-client';
 import AuthScreen, { type AuthIssue } from './AuthScreen';
 import CloudAuthForm from './CloudAuthForm';
-import styles from './local-auth.module.css';
 
 export default function LocalAuthForm({ register = false, next }: { register?: boolean; next?: string }) {
   return communityCloud ? <CloudAuthForm register={register} next={next} /> : <OfflineAuthForm register={register} next={next} />;
@@ -15,7 +13,6 @@ export default function LocalAuthForm({ register = false, next }: { register?: b
 
 function OfflineAuthForm({ register, next }: { register: boolean; next?: string }) {
   const router = useRouter();
-  const [role, setRole] = useState<LocalRole>(register && next === '/admin' ? 'admin' : 'user');
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<AuthIssue>();
 
@@ -33,7 +30,7 @@ function OfflineAuthForm({ register, next }: { register: boolean; next?: string 
     }
     setBusy(true);
     try {
-      const create = () => registerLocal(localStorage, { name, email, password, role });
+      const create = () => registerLocal(localStorage, { name, email, password, role: 'user' });
       const account = register
         ? await (navigator.locks ? navigator.locks.request(accountsKey, create) : create())
         : await loginLocal(localStorage, email, password);
@@ -51,16 +48,5 @@ function OfflineAuthForm({ register, next }: { register: boolean; next?: string 
   return <AuthScreen register={register} next={next} issue={issue} busy={busy} onSubmit={submit}
     onInput={() => { if (issue) setIssue(undefined); }}
     lead={register ? 'Создай аккаунт для этого браузера.' : 'Войди в аккаунт, созданный в этом браузере.'}>
-    {register && <fieldset className={styles.roles}>
-      <legend>Роль в локальном режиме</legend>
-      <label data-selected={role === 'user'}>
-        <input type="radio" name="role" checked={role === 'user'} onChange={() => setRole('user')} />
-        <UserRound size={16} aria-hidden="true" /> Пользователь
-      </label>
-      <label data-selected={role === 'admin'}>
-        <input type="radio" name="role" checked={role === 'admin'} onChange={() => setRole('admin')} />
-        <ShieldCheck size={16} aria-hidden="true" /> Тест мастерской
-      </label>
-    </fieldset>}
   </AuthScreen>;
 }
