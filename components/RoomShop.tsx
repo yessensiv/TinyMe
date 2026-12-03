@@ -13,6 +13,8 @@ import {
   Maximize2,
   Plus,
   Search,
+  ShoppingCart,
+  Trash2,
   X,
 } from 'lucide-react';
 import { games } from '@/domain/gaming-collection';
@@ -35,6 +37,9 @@ import Select from './Select';
 import ShopCard from './ShopCard';
 
 const favoritesKey = 'myroom:shop-favorites:v1';
+const cartKey = 'myroom:shop-cart:v1';
+type CartLine = { productId: string; quantity: number };
+type ResolvedCartLine = CartLine & { product: WorkshopProduct };
 const sortOptions: { value: ShopFilters['sort']; label: string }[] = [
   { value: 'order', label: 'Порядок витрины' },
   { value: 'price', label: 'Сначала дешевле' },
@@ -92,6 +97,8 @@ export default function RoomShop({
   const [pending, setPending] = useState('');
   const [recent, setRecent] = useState('');
   const [receipt, setReceipt] = useState<Product | null>(null);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [cartChecking, setCartChecking] = useState(false);
   useEffect(() => {
     if (!receipt) return;
     const timer = setTimeout(() => setReceipt(null), 5000);
@@ -102,6 +109,7 @@ export default function RoomShop({
   const drawer = useRef<HTMLDialogElement>(null);
   const filtersPanel = useRef<HTMLDialogElement>(null);
   const confirmPanel = useRef<HTMLDialogElement>(null);
+  const cartPanel = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const categories = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLElement>(null);
@@ -208,6 +216,36 @@ export default function RoomShop({
     return () => window.removeEventListener('storage', sync);
   }, [active, owner]);
 
+  useEffect(() => {
+    const load = () => {
+      let lines: unknown = [];
+      try {
+        lines = JSON.parse(localStorage.getItem(cartKey) ?? '[]');
+      } catch {}
+      setCart(
+        Array.isArray(lines)
+          ? lines
+              .filter((line): line is CartLine =>
+                !!line &&
+                typeof line === 'object' &&
+                typeof (line as CartLine).productId === 'string' &&
+                Number.isInteger((line as CartLine).quantity),
+              )
+              .map((line) => ({
+                productId: line.productId,
+                quantity: Math.max(1, Math.min(99, line.quantity)),
+              }))
+          : [],
+      );
+    };
+    const sync = (event: StorageEvent) => {
+      if (event.key === cartKey || event.key === null) load();
+    };
+    load();
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+
   const visibleProducts = useMemo(() => {
     const terms = normalize(search).split(/\s+/).filter(Boolean);
     const availableFilters = { ...filters, category: '' };
@@ -292,6 +330,98 @@ export default function RoomShop({
     }
   }
 
+  function saveCart(next: CartLine[]) {
+    setCart(next);
+    try {
+      localStorage.setItem(cartKey, JSON.stringify(next));
+    } catch {
+      onNotice('Не удалось сохранить корзину на устройстве.');
+    }
+  }
+
+  function addToCart(product: Product) {
+    const existing = cart.find((line) => line.productId === product.id);
+    if (existing && existing.quantity >= 99) {
+      onNotice('Максимум 99 копий одного товара');
+      return;
+    }
+    saveCart(
+      existing
+        ? cart.map((line) =>
+            line.productId === product.id ? { ...line, quantity: line.quantity + 1 } : line,
+          )
+        : [...cart, { productId: product.id, quantity: 1 }],
+    );
+    onNotice(`${product.name} добавлено в корзину`);
+  }
+
+  function changeCartQuantity(productId: string, quantity: number) {
+    saveCart(
+      quantity <= 0
+        ? cart.filter((line) => line.productId !== productId)
+        : cart.map((line) =>
+            line.productId === productId
+              ? { ...line, quantity: Math.max(1, Math.min(99, quantity)) }
+              : line,
+          ),
+    );
+  }
+
+  async function checkoutCart() {
+    if (lock.current || busy || cartChecking || cartTotal <= 0) return;
+    if (cartTotal > balance) {
+      onNotice(`Нужно ещё ${cartTotal - balance} монет`);
+      return;
+    }
+    lock.current = true;
+    setCartChecking(true);
+    const remaining = [...cart];
+    let purchasedCount = 0;
+    try {
+      for (const line of remaining) {
+        const product = products.find((item) => item.id === line.productId);
+        if (!product) continue;
+        for (let index = 0; index < line.quantity; index++) {
+          if (!(await onPurchase(product))) {
+            const remainingIndex = remaining.findIndex((item) => item.productId === line.productId);
+            if (remainingIndex >= 0) {
+              remaining[remainingIndex] = {
+                ...remaining[remainingIndex],
+                quantity: line.quantity - index,
+              };
+            }
+            for (const processed of remaining) {
+              if (remaining.indexOf(processed) < remainingIndex) {
+                processed.quantity = 0;
+              }
+            }
+            saveCart(remaining.filter((item) => item.quantity > 0));
+            setFailure(product);
+            return;
+          }
+          purchasedCount++;
+        }
+        const completedIndex = remaining.findIndex((item) => item.productId === line.productId);
+        if (completedIndex >= 0) remaining[completedIndex] = { ...remaining[completedIndex], quantity: 0 };
+      }
+      saveCart([]);
+      setRecent('');
+      setReceipt(null);
+      onNotice(`Оформлено: ${purchasedCount} шт.`);
+    } finally {
+      lock.current = false;
+      setCartChecking(false);
+    }
+  }
+
+  const cartLines: ResolvedCartLine[] = [];
+  for (const line of cart) {
+    const product = products.find((item) => item.id === line.productId);
+    if (product) cartLines.push({ ...line, product });
+  }
+  const cartCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
+  const cartTotal = cartLines.reduce((sum, line) => sum + line.quantity * line.product.price, 0);
+
   function favoriteButton(product: Product, withLabel = false) {
     const selected = favorites?.has(product.id) ?? false;
     return (
@@ -370,40 +500,53 @@ export default function RoomShop({
     const shortage = product.price - balance;
     const bought = recent === product.id;
     const loading = pending === product.id;
+    const inCart = cart.some((line) => line.productId === product.id);
     return (
-      <button
-        type="button"
-        className={shortage > 0 ? "button small secondary shop-buy" : "button small primary shop-buy"}
-        disabled={busy || !!pending || bought}
-        aria-disabled={shortage > 0 || undefined}
-        title={shortage > 0 ? `Нужно ещё ${shortage} монет` : undefined}
-        onClick={(e) =>
-          shortage > 0
-            ? onNotice(`Нужно ещё ${shortage} монет`)
-            : threshold > 0 && product.price >= threshold
-              ? setConfirming(product)
-              : void buy(product, e.currentTarget)
-        }
-      >
-        {loading ? (
-          <>
-            <i className="shop-spinner" />
-            Покупаем…
-          </>
-        ) : bought ? (
-          'Куплено ✓'
-        ) : shortage > 0 ? (
-          <>
-            Не хватает {shortage}
-            <progress aria-label="Накоплено монет" value={balance} max={product.price} />
-          </>
-        ) : (
-          <>
-            Купить
-            <Plus size={16} aria-hidden="true" />
-          </>
-        )}
-      </button>
+      <span className="shop-purchase-actions">
+        <button
+          type="button"
+          className="button small secondary shop-cart-add"
+          disabled={busy || cartChecking}
+          aria-label={`${inCart ? 'Ещё добавить в корзину' : 'Добавить в корзину'}: ${product.name}`}
+          onClick={() => addToCart(product)}
+        >
+          <ShoppingCart size={16} aria-hidden="true" />
+          {inCart ? 'Ещё' : 'В корзину'}
+        </button>
+        <button
+          type="button"
+          className={shortage > 0 ? "button small secondary shop-buy" : "button small primary shop-buy"}
+          disabled={busy || !!pending || bought || cartChecking}
+          aria-disabled={shortage > 0 || undefined}
+          title={shortage > 0 ? `Нужно ещё ${shortage} монет` : undefined}
+          onClick={(e) =>
+            shortage > 0
+              ? onNotice(`Нужно ещё ${shortage} монет`)
+              : threshold > 0 && product.price >= threshold
+                ? setConfirming(product)
+                : void buy(product, e.currentTarget)
+          }
+        >
+          {loading ? (
+            <>
+              <i className="shop-spinner" />
+              Покупаем…
+            </>
+          ) : bought ? (
+            'Куплено ✓'
+          ) : shortage > 0 ? (
+            <>
+              Не хватает {shortage}
+              <progress aria-label="Накоплено монет" value={balance} max={product.price} />
+            </>
+          ) : (
+            <>
+              Купить
+              <Plus size={16} aria-hidden="true" />
+            </>
+          )}
+        </button>
+      </span>
     );
   }
 
@@ -559,6 +702,13 @@ export default function RoomShop({
         <div>
           <h1 id="shop-title">Магазин</h1><p>Мебель, свет и декор для твоей комнаты.</p></div>
         <div className="shop-heading-actions">
+          <button
+            type="button"
+            className="button secondary"
+            onClick={() => cartPanel.current?.showModal()}
+          >
+            <ShoppingCart size={18} /> Корзина <b>{cartCount}</b>
+          </button>
           <button
             type="button"
             className="button secondary"
@@ -813,6 +963,102 @@ export default function RoomShop({
           </footer>
         </div>
       </dialog>
+      <dialog
+        ref={cartPanel}
+        className="shop-dialog shop-cart-dialog"
+        aria-labelledby="shop-cart-title"
+        onCancel={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        <div className="shop-dialog-body">
+          <header>
+            <h2 id="shop-cart-title">Корзина · {cartCount}</h2>
+            <button
+              className="icon-button"
+              aria-label="Закрыть корзину"
+              onClick={() => cartPanel.current?.close()}
+            >
+              <X size={20} />
+            </button>
+          </header>
+          {cartLines.length ? (
+            <>
+              <div className="shop-cart-list">
+                {cartLines.map(({ product, quantity }) => (
+                  <article className="shop-cart-line" key={product.id}>
+                    <div className="shop-cart-preview"><FurniturePreview product={product} /></div>
+                    <div className="shop-cart-copy">
+                      <h3>{product.name}</h3>
+                      <span><Coins size={15} /> {product.price} мон. за шт.</span>
+                    </div>
+                    <div className="shop-cart-quantity" aria-label={`Количество: ${product.name}`}>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Уменьшить количество: ${product.name}`}
+                        disabled={cartChecking}
+                        onClick={() => changeCartQuantity(product.id, quantity - 1)}
+                      >
+                        −
+                      </button>
+                      <b>{quantity}</b>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Увеличить количество: ${product.name}`}
+                        disabled={cartChecking || quantity >= 99}
+                        onClick={() => changeCartQuantity(product.id, quantity + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-button shop-cart-remove"
+                      aria-label={`Удалить ${product.name} из корзины`}
+                      disabled={cartChecking}
+                      onClick={() => changeCartQuantity(product.id, 0)}
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </article>
+                ))}
+              </div>
+              <footer>
+                <div className="shop-cart-total">
+                  <span>Итого</span>
+                  <strong><Coins size={18} /> {cartTotal}</strong>
+                  <small>{balance < cartTotal ? `Не хватает ${cartTotal - balance} монет` : `У тебя ${balance} монет`}</small>
+                </div>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy || cartChecking || cartTotal > balance}
+                  onClick={() => void checkoutCart()}
+                >
+                  {cartChecking ? <><i className="shop-spinner" /> Оформляем…</> : 'Оформить'}
+                </button>
+              </footer>
+            </>
+          ) : (
+            <div className="shop-cart-empty">
+              <ShoppingCart size={28} />
+              <p>Корзина пуста.</p>
+              <button className="button secondary" onClick={() => cartPanel.current?.close()}>
+                Вернуться в каталог
+              </button>
+            </div>
+          )}
+        </div>
+      </dialog>
+      {!activeFilters.length && enabledBlocks.includes('Новинки') && !!fresh.length && (
+        <section className="shop-feature">
+          <h2>Новинки</h2>
+          <div className="shop-horizontal">{fresh.map((p) => card(p, true))}</div>
+        </section>
+      )}
       {!activeFilters.length && enabledBlocks.includes('Коллекции') && !!groups.length && (
         <section className="shop-feature shop-collections-strip">
           <h2>Подборки</h2>
