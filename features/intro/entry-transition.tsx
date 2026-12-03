@@ -24,7 +24,7 @@ export function EntryTransition({ children }: { children: React.ReactNode }) {
     busy.current = true;
     setPhase("entering");
     router.prefetch(destination);
-    navigationTimer.current = setTimeout(() => router.push(destination), 1350);
+    navigationTimer.current = setTimeout(() => router.push(destination), 500);
     fallbackTimer.current = setTimeout(() => window.location.assign(destination), 12000);
   }, [router]);
 
@@ -32,8 +32,8 @@ export function EntryTransition({ children }: { children: React.ReactNode }) {
     if (phase !== "entering" || pathname === "/" || pathname === "/intro") return;
     if (navigationTimer.current) clearTimeout(navigationTimer.current);
     if (fallbackTimer.current) clearTimeout(fallbackTimer.current);
-    const reveal = setTimeout(() => setPhase("revealing"), 180);
-    return () => clearTimeout(reveal);
+    const reveal = requestAnimationFrame(() => setPhase("revealing"));
+    return () => cancelAnimationFrame(reveal);
   }, [pathname, phase]);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function EntryTransition({ children }: { children: React.ReactNode }) {
       busy.current = false;
       setPhase("idle");
       document.getElementById("main-content")?.focus({ preventScroll: true });
-    }, 1600);
+    }, 350);
     return () => clearTimeout(finish);
   }, [phase]);
 

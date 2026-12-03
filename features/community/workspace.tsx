@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Check, Coins, Copy, Eye, Globe, Layers, LockKeyhole, MessageCircle, Pencil, Plus, Search, ShoppingBag, SlidersHorizontal, Star, Trash2, Users, X } from 'lucide-react';
 import FurniturePreview from '@/components/FurniturePreview';
 import SignOutButton from '@/components/SignOutButton';
@@ -37,12 +38,14 @@ export function ProductGrid({ model, ids, returnTo }: {
     ids: string[];
     returnTo?: string;
 }) {
+    const router = useRouter();
     return <div className={ui.productGrid}>{selectionProducts(model.state, ids).map(p => {
             const rating = ratingFor(model.state, p.id);
-            const href = { pathname: path('/catalog', p.id), query: returnTo ? { returnTo } : undefined };
+            const href = path('/catalog', p.id) + (returnTo ? `?${new URLSearchParams({ returnTo })}` : '');
+            const prefetch = () => router.prefetch(href);
             return <article key={p.id} className={ui.productCard}>
-      <Link href={href} className={ui.productArt} style={{ backgroundColor: `${p.color}20` }}><span className={ui.badge}>{p.category}</span><FurniturePreview product={p}/></Link>
-      <div className={ui.productCopy}><h2><Link href={href}>{p.name}</Link></h2><p className={ui.productRating}><Star size={14}/>{rating.count ? `${rating.average.toFixed(1)} · отзывов: ${rating.count}` : 'Ещё нет отзывов'}</p>
+      <Link href={href} onMouseEnter={prefetch} onFocus={prefetch} className={ui.productArt} style={{ backgroundColor: `${p.color}20` }}><span className={ui.badge}>{p.category}</span><FurniturePreview product={p}/></Link>
+      <div className={ui.productCopy}><h2><Link href={href} onMouseEnter={prefetch} onFocus={prefetch}>{p.name}</Link></h2><p className={ui.productRating}><Star size={14}/>{rating.count ? `${rating.average.toFixed(1)} · отзывов: ${rating.count}` : 'Ещё нет отзывов'}</p>
         <div className={ui.cardFacts}><small>{p.w} × {p.h} клетки{p.collectionTitle && ` · ${p.collectionTitle}`}</small>
           <strong className={ui.price} aria-label={`Цена в монетах: ${p.price}`}><Coins size={16} aria-hidden="true"/>{p.price}</strong></div>
         <AddToSelection model={model} productId={p.id}/>

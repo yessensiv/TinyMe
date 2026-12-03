@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState, useMemo, useSyncExternalStore } from 'react';
 import { currentLocalAccount, localAuthEvent, sessionKey, type LocalAccount } from './local-auth';
-import { communityClient, communityCloud } from './community-repository';
+import { communityClient, communityCloud } from './community-client';
 function subscribe(callback: () => void) {
   window.addEventListener(localAuthEvent, callback); window.addEventListener('storage', callback);
   return () => { window.removeEventListener(localAuthEvent, callback); window.removeEventListener('storage', callback); };

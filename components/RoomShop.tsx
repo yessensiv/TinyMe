@@ -163,7 +163,8 @@ export default function RoomShop({
       .sort((a, b) => a.order - b.order)
       .map((c) => ({ value: c.id, label: c.name })),
   ];
-  const { search, game, sort, affordableOnly, favoritesOnly } = filters;
+  const { search: savedSearch, game, sort, affordableOnly, favoritesOnly } = filters;
+  const search = draft ?? savedSearch;
   const selectedCategory = categoryOptions.find(
     (c) => c.value === filters.category || c.label === filters.category,
   );
@@ -175,13 +176,12 @@ export default function RoomShop({
   const maxPrice = Math.max(1, ...products.map((p) => p.price));
   const chosen = collection.split(',').filter(Boolean);
   useEffect(() => {
-    if (draft === null || draft === search) return;
+    if (draft === null || draft === savedSearch) return;
     const timer = setTimeout(() => {
       onFiltersChange({ ...filters, search: draft });
-      setLimit(24);
     }, 200);
     return () => clearTimeout(timer);
-  }, [draft, search, filters, onFiltersChange]);
+  }, [draft, savedSearch, filters, onFiltersChange]);
   const newOnly = filters.newOnly ?? filters.category === 'new';
   const [savedFavorites, setFavorites] = useState<{ owner?: string; ids: Set<string> } | null>(null);
   const favorites = savedFavorites && savedFavorites.owner === owner ? savedFavorites.ids : null;
@@ -736,10 +736,10 @@ export default function RoomShop({
               type="search"
               aria-label="Поиск товаров"
               placeholder="Найти мебель, свет или декор"
-              value={draft ?? search}
-              onChange={(e) => setDraft(e.target.value)}
+              value={search}
+              onChange={(e) => { setDraft(e.target.value); setLimit(24); }}
             />
-            {(draft ?? search) ? (
+            {search ? (
               <button
                 type="button"
                 aria-label="Очистить поиск"

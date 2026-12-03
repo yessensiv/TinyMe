@@ -4,7 +4,6 @@ import Link from "next/link";
 import packageInfo from "../package.json";
 import ThemeSelector from "./ThemeSelector";
 import LocalAccountPanel from "./LocalAccountPanel";
-import ProgressPanel from "./ProgressPanel";
 import { useProgress } from '@/lib/use-progress';
 import { displayedSkillRewards, skillActivities } from '@/domain/skill-growth';
 import { graphHref, milestoneNodeId, type GraphContext } from '@/domain/progress-graph';
@@ -66,7 +65,6 @@ import { lightingName } from "@/domain/lighting";
 import { useRoomMotion } from "@/lib/use-room-motion";
 import { useMusic } from "@/lib/use-music";
 import type { StatisticsPeriod } from "@/lib/music-statistics";
-import MusicStatistics from "./MusicStatistics";
 import ResidentPanel from './ResidentPanel';
 import { useRoomResident } from '@/lib/use-room-resident';
 
@@ -74,10 +72,8 @@ import { appearanceOf, colorPresets, type Appearance } from "@/domain/appearance
 import FurnitureColorPanel from "./FurnitureColorPanel";
 import FurniturePreview from "./FurniturePreview";
 import FurnitureInspector from "./FurnitureInspector";
-import MusicLibrary from "./MusicLibrary";
 import RoomStage from "./RoomStage";
 import AppNavigation, { AccountRoomDock } from "./AppNavigation";
-import RoomShop from "./RoomShop";
 
 import SessionStrip from "./SessionStrip";
 import NotificationCenter from "./NotificationCenter";
@@ -86,6 +82,12 @@ import { useNotificationSound } from "@/lib/use-notification-sound";
 const CollectibleViewer=dynamic(()=>import('./CollectibleViewer'),{ssr:false});
 const ResidentWardrobe=dynamic(()=>import('./ResidentWardrobe'),{ssr:false});
 const ProgressGraph=dynamic(()=>import('./ProgressGraph'));
+const ProgressPanel = dynamic(() => import('./ProgressPanel'));
+const MusicLibrary = dynamic(() => import('./MusicLibrary'));
+const MusicStatistics = dynamic(() => import('./MusicStatistics'));
+const RoomShop = dynamic(() => import('./RoomShop'), {
+  loading: () => <p role="status">Открываем магазин…</p>,
+});
 const RoomCanvas = dynamic(() => import("./RoomCanvas"), {
   ssr: false,
   loading: () => (
@@ -105,7 +107,11 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
   useEffect(() => { if (preferenceError) setNotice(preferenceError); }, [preferenceError, setNotice]);
   const studio=useStudio();
   const liveProducts=useMemo(()=>new Map(studio.data?studioProducts(studio.data,false).map(p=>[p.id,p]):[]),[studio.data]);
-  function productOf(i:Item){const original=originalProductOf(i);const live=liveProducts.get(i.productId);return live?{...original,name:live.name,category:live.category}:original;}
+  const productOf = useCallback((item: Item) => {
+    const original = originalProductOf(item);
+    const live = liveProducts.get(item.productId);
+    return live ? { ...original, name: live.name, category: live.category } : original;
+  }, [liveProducts]);
   const progress = useProgress(r.user?.id);
   const growthActivities = useMemo(()=>skillActivities(progress.data),[progress.data]);
   const [growthTab,setGrowthTab]=useState<'skills'|'tasks'|'rewards'>('skills');
@@ -167,7 +173,16 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
   useEffect(()=>{if(!restMode)return;const overflow=document.body.style.overflow;document.body.style.overflow='hidden';restExit.current?.focus();const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setRainOpen(false);setRestMode(false);}};window.addEventListener('keydown',escape);return()=>{document.body.style.overflow=overflow;window.removeEventListener('keydown',escape);restTrigger.current?.focus();};},[restMode]);
   const lastMusicVolume=useRef(.3);
   useEffect(()=>{if(music.music.volume>0)lastMusicVolume.current=music.music.volume;},[music.music.volume]);
-  const [view, setView] = useState<string>(initialView);
+  const [{ view, shopOpened }, setViewState] = useState<{ view: string; shopOpened: boolean }>(() => ({
+    view: initialView,
+    shopOpened: initialView === 'shop',
+  }));
+  const setView = useCallback((next: string) => {
+    setViewState(current => current.view === next ? current : {
+      view: next,
+      shopOpened: current.shopOpened || next === 'shop',
+    });
+  }, []);
   const [productId, setProductId] = useState(initialProductId);
   const [shopFilters, setShopFilters] = useState(defaultShopFilters);
   const [shopReturnTarget, setShopReturnTarget] = useState<string>();
@@ -195,7 +210,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
     };
     read();window.addEventListener('popstate',read);
     return()=>window.removeEventListener('popstate',read);
-  },[]);
+  },[setView]);
   const openGraph=(skill?:string,focus?:string)=>{
     if(window.location.pathname!=='/graph')window.history.replaceState(null,'','/room'+(view==='room'?'':`?view=${encodeURIComponent(view)}`));
     const context={skill,focus};
@@ -320,18 +335,43 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
     if(view==='room')return;
     const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog[open]')){if(window.location.pathname==='/graph'||isShopPath(window.location.pathname))window.history.pushState(null,'','/room');setProductId(undefined);setView('room');requestAnimationFrame(()=>dockReturn.current?.focus({preventScroll:true}));}};
     document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);
-  },[view]);
+  },[view,setView]);
   const [period, setPeriod] = useState<StatisticsPeriod>("7");
-  const ownedCounts = new Map<string,number>();
-  for(const owned of r.room.items)ownedCounts.set(owned.productId,(ownedCounts.get(owned.productId)??0)+1);
-  const inventoryCategories = [...new Set(r.room.items.map(i => productOf(i).category))].sort((a,b) => a.localeCompare(b,'ru'));
-  const inventoryOrder = new Map(r.room.items.map((item,index)=>[item.id,index]));
-  const inventoryItems = r.room.items.filter(i => {
-    const p = productOf(i);
-    return (inventoryStatus==='Все' || (inventoryStatus==='В комнате' ? i.x!==null : i.x===null))
-      && (inventoryCategory==='Все категории' || p.category===inventoryCategory)
-      && [p.name,p.category,p.game??''].join(' ').toLocaleLowerCase('ru').replaceAll('ё','е').includes(inventorySearch.trim().toLocaleLowerCase('ru').replaceAll('ё','е'));
-  }).sort((a,b) => inventorySort==='name' ? productOf(a).name.localeCompare(productOf(b).name,'ru') : inventorySort==='price-asc' ? productOf(a).price-productOf(b).price : inventorySort==='price-desc' ? productOf(b).price-productOf(a).price : inventorySort==='oldest' ? inventoryOrder.get(a.id)!-inventoryOrder.get(b.id)! : inventoryOrder.get(b.id)!-inventoryOrder.get(a.id)!);
+  const ownedCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const owned of r.room.items) counts.set(owned.productId, (counts.get(owned.productId) ?? 0) + 1);
+    return counts;
+  }, [r.room.items]);
+  const inInventory = view === 'inventory';
+  const inventory = useMemo(() => {
+    if (!inInventory) return [];
+    return r.room.items.map((item, index) => {
+      const product = productOf(item);
+      const searchText = [product.name, product.category, product.game ?? ''].join(' ').toLocaleLowerCase('ru').replaceAll('ё', 'е');
+      return { item, index, product, searchText };
+    });
+  }, [inInventory, r.room.items, productOf]);
+  const inventoryCategories = useMemo(
+    () => [...new Set(inventory.map(({ product }) => product.category))].sort((a, b) => a.localeCompare(b, 'ru')),
+    [inventory],
+  );
+  const inventoryNames = useMemo(
+    () => new Map(inventory.map(({ item, product }) => [item.id, product.name])),
+    [inventory],
+  );
+  const inventoryItems = useMemo(() => {
+    const query = inventorySearch.trim().toLocaleLowerCase('ru').replaceAll('ё', 'е');
+    return inventory.filter(({ item, product, searchText }) =>
+      (inventoryStatus === 'Все' || (inventoryStatus === 'В комнате' ? item.x !== null : item.x === null))
+      && (inventoryCategory === 'Все категории' || product.category === inventoryCategory)
+      && searchText.includes(query)
+    ).sort((a, b) => {
+      if (inventorySort === 'name') return a.product.name.localeCompare(b.product.name, 'ru');
+      if (inventorySort === 'price-asc') return a.product.price - b.product.price;
+      if (inventorySort === 'price-desc') return b.product.price - a.product.price;
+      return inventorySort === 'oldest' ? a.index - b.index : b.index - a.index;
+    });
+  }, [inventory, inventoryCategory, inventorySearch, inventorySort, inventoryStatus]);
   const resetInventoryFilters = () => { setInventorySearch(''); setInventoryStatus('Все'); setInventoryCategory('Все категории'); };
   const item = r.room.items.find((i) => i.id === selected);
   const inspectorItem = view === 'room' && !showcase && !colorDraft && !furnitureColor ? item : undefined;
@@ -712,14 +752,14 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             onCompleted={(message,id)=>{notifications.notify({kind:'info',title:'Шаг к новому мастерству',message});if(resident.mode==='auto')resident.reactSkill(id);}} />}
           {view === 'graph' && <ProgressGraph data={progress.data} loaded={progress.loaded} error={progress.error} context={graphContext}
             onNavigate={context=>openGraph(context.skill,context.focus)} onRoom={()=>navigate('room')} onProgress={()=>navigate('progress')} command={progress.command}/>}
-          <RoomShop active={view === 'shop'} owner={r.user?.id} workshop={studio} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
+          {shopOpened && <RoomShop active={view === 'shop'} owner={r.user?.id} workshop={studio} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
             balance={r.room.balance} ownedCounts={ownedCounts} threshold={purchaseThreshold}
             busy={r.busy || !r.loaded} onNavigate={id => navigate('shop', id)} onInspect={product => setInspect({ product })}
             onNotice={r.setNotice} onPurchase={async product => {
               const bought = await r.command('purchase', { productId: product.id, price: product.price });
               if (bought) notificationSound.play('purchase');
               return bought;
-            }} />
+            }} />}
           {view === "inventory" && (
             <>
               <div className="page-heading">
@@ -749,15 +789,15 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
               </section>
               {inventoryItems.length===0 && <div className="search-empty"><Search size={24} aria-hidden="true"/><h2>Подходящих вещей пока нет</h2><p>Попробуй другое название, категорию или место хранения.</p><button className="button secondary" onClick={resetInventoryFilters}>Показать все вещи</button></div>}
               <div className="product-grid">
-                {inventoryItems.map((i) => (
+                {inventoryItems.map(({ item: i, product }) => (
                   <article className="product-card" key={i.id}>
                     <div className="product-image">
-                      {(productOf(i).kind==='collectible'||!!posterArt[i.productId])?<button className="collectible-preview-button" aria-label={`Рассмотреть ${productOf(i).name}`} aria-haspopup="dialog" onClick={()=>setInspect({product:productOf(i),color:i.color})}><FurniturePreview product={productOf(i)} color={i.color}/><span className="collectible-preview-hint">Рассмотреть</span></button>:<FurniturePreview product={productOf(i)} color={i.color} />}
+                      {(product.kind==='collectible'||!!posterArt[i.productId])?<button className="collectible-preview-button" aria-label={`Рассмотреть ${product.name}`} aria-haspopup="dialog" onClick={()=>setInspect({product,color:i.color})}><FurniturePreview product={product} color={i.color}/><span className="collectible-preview-hint">Рассмотреть</span></button>:<FurniturePreview product={product} color={i.color} />}
                       <span>{i.x === null ? "В инвентаре" : "В комнате"}</span>
                     </div>
-                    <small>{i.parentId ? `На мебели: ${r.room.items.find(p=>p.id===i.parentId)?productOf(r.room.items.find(p=>p.id===i.parentId)!).name:'поверхность'}` : productOf(i).category}</small>
-                    <h3>{productOf(i).name}</h3>
-                    <button className="button secondary full" aria-label={`Цвет: ${productOf(i).name}`} disabled={r.busy} onClick={()=>openFurnitureColor(i)}><Palette size={16} strokeWidth={1.75}/>Цвет</button>
+                    <small>{i.parentId ? `На мебели: ${inventoryNames.get(i.parentId) ?? 'поверхность'}` : product.category}</small>
+                    <h3>{product.name}</h3>
+                    <button className="button secondary full" aria-label={`Цвет: ${product.name}`} disabled={r.busy} onClick={()=>openFurnitureColor(i)}><Palette size={16} strokeWidth={1.75}/>Цвет</button>
                     <button
                       className="button secondary full"
                       disabled={r.busy}

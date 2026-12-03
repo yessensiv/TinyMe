@@ -9,8 +9,12 @@ type Catalog = Pick<Studio, 'items' | 'categories' | 'collections' | 'settings'>
 type Snapshot = { revision: number; payload: Catalog };
 type Scope = 'editor' | 'storefront';
 
+export const catalogRefreshMs = 60_000;
 const snapshots: Partial<Record<Scope, Snapshot>> = {};
 const pending: Partial<Record<Scope, Promise<Snapshot>>> = {};
+const studios = new WeakMap<Snapshot, { day: string; studio: Studio }>();
+let storefrontCheckedAt = -Infinity;
+let published: { studio: Studio; products: ReturnType<typeof studioProducts> } | undefined;
 
 function catalogOf({ items, categories, collections, settings }: Studio): Catalog {
   return { items, categories, collections, settings };
@@ -25,9 +29,12 @@ export async function fetchStudioCatalog(forEditor = false): Promise<Snapshot | 
   const client = communityClient;
   if (!client) throw Error('Подключение Supabase не настроено.');
   const scope: Scope = forEditor ? 'editor' : 'storefront';
+  const startedAt = performance.now();
+  if (pending[scope]) return pending[scope];
+  const cached = snapshots[scope];
+  if (!forEditor && cached && startedAt - storefrontCheckedAt < catalogRefreshMs) return cached;
 
   async function read(): Promise<Snapshot> {
-    const cached = snapshots[scope];
     if (cached) {
       const { data, error } = await client!.from('studio_catalog_state').select('revision').eq('scope', scope).single();
       if (error) throw error;
@@ -43,25 +50,44 @@ export async function fetchStudioCatalog(forEditor = false): Promise<Snapshot | 
     return updated;
   }
 
-  pending[scope] ??= read().finally(() => { delete pending[scope]; });
-  return pending[scope]!;
+  const request = read().then(snapshot => {
+    if (!forEditor && pending[scope] === request) storefrontCheckedAt = startedAt;
+    return snapshot;
+  }).finally(() => {
+    if (pending[scope] === request) delete pending[scope];
+  });
+  pending[scope] = request;
+  return request;
 }
 
 export async function loadActiveStudio(forEditor = false): Promise<Studio> {
   if (!communityCloud) return readStudio(localStorage);
-  const shared = await fetchStudioCatalog(forEditor);
-  const studio = withCatalog(migrateStudio(null), shared!.payload);
-  if (!forEditor || !communityClient) return studio;
-  const [playlists, history] = await Promise.all([
-    loadWorkshopPlaylists(),
-    communityClient.from('studio_activity_log').select('actor,action,at').order('id', { ascending: false }).limit(100),
+  const client = communityClient;
+  if (!client) throw Error('Подключение Supabase не настроено.');
+  const [shared, playlists, history] = await Promise.all([
+    fetchStudioCatalog(forEditor),
+    forEditor ? loadWorkshopPlaylists() : undefined,
+    forEditor ? client.from('studio_activity_log').select('actor,action,at').order('id', { ascending: false }).limit(100) : undefined,
   ]);
+  const snapshot = shared!;
+  const day = new Date().toISOString().slice(0, 10);
+  let cached = studios.get(snapshot);
+  if (cached?.day !== day) {
+    cached = { day, studio: withCatalog(migrateStudio(null), snapshot.payload) };
+    studios.set(snapshot, cached);
+  }
+  const { studio } = cached;
+  if (!history || !playlists) return studio;
   if (history.error) throw history.error;
   return { ...studio, playlists, history: history.data };
 }
 
 export async function loadPublishedProducts() {
-  return studioProducts(await loadActiveStudio());
+  const studio = await loadActiveStudio();
+  if (published?.studio !== studio) {
+    published = { studio, products: studioProducts(studio) };
+  }
+  return published.products;
 }
 
 export async function saveActiveStudio(actor: string, action: string, change: (studio: Studio) => void) {
@@ -87,6 +113,8 @@ export async function saveActiveStudio(actor: string, action: string, change: (s
       if (error?.code === '40001') throw Error('Каталог изменили на другом устройстве. Обнови страницу и повтори действие.');
       if (error) throw Error(`Не удалось сохранить каталог в Supabase: ${error.message}`);
       snapshots.editor = { revision: Number(data), payload };
+      storefrontCheckedAt = -Infinity;
+      delete pending.storefront;
     }
     if (JSON.stringify(studio.playlists) !== beforePlaylists) await saveWorkshopPlaylists(studio.playlists);
     const { error: logError } = await client!.from('studio_activity_log').insert({ action });

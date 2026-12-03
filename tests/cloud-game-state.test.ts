@@ -37,10 +37,12 @@ test('cloud game state belongs to each account and purchases use the published p
       '20261024095742_background_sessions.sql', '202611300001_studio_collections.sql', '202612030001_shared_studio_catalog.sql',
       '20261203045250_studio_access_roles.sql', '20261203052118_cloud_game_state.sql',
       '20261203053815_player_preferences.sql', '20261203060000_studio_permissions_and_user_removal.sql',
+      '20261203111012_protect_studio_owner.sql',
     ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
     }
     await db.query("insert into auth.users(id,raw_app_meta_data) values ($1,'{\"role\":\"admin\"}'),($2,'{}')", [owner, other]);
+    await db.query('insert into tinyme_studio_private.owner (user_id) values ($1)', [owner]);
     await db.query('insert into auth.sessions(id,user_id) values ($1,$2),($3,$4)', [session, owner, otherSession, other]);
     await db.exec(`
       update studio_catalog_state set payload=jsonb_set(jsonb_set(payload,'{settings,startingCoins}','100'),'{settings,reward}','3');
@@ -118,6 +120,21 @@ test('cloud game state belongs to each account and purchases use the published p
 
     const remove = (id: string) => db.query('select remove_studio_user($1)', [id]);
     await assert.rejects(remove(owner), /Cannot delete your own account/);
+    const ordinaryUser = randomUUID();
+    await db.exec('reset role');
+    await db.query("insert into auth.users(id, raw_app_meta_data) values ($1, '{}')", [ordinaryUser]);
+    await assert.rejects(db.query('delete from auth.users where id=$1', [owner]), /owner_user_id_fkey/);
+    await login(owner);
+    await db.query("select set_studio_user_access($1,true,'{}')", [other]);
+    await login(other);
+    const protectedOwner = await db.query('select id, full_access, is_owner from studio_users() where is_owner');
+    assert.deepEqual(protectedOwner.rows, [{ id: owner, full_access: true, is_owner: true }]);
+    await assert.rejects(db.query("select set_studio_user_access($1,false,'{}')", [owner]), /Workshop owner access is protected/);
+    await assert.rejects(db.query('select studio_user_removal_files($1)', [owner]), /Workshop owner account is protected/);
+    await assert.rejects(remove(owner), /Workshop owner account is protected/);
+    await remove(ordinaryUser);
+    assert.equal((await db.query('select * from studio_users() where id=$1', [ordinaryUser])).rows.length, 0);
+    await login(owner);
     await db.query("select set_studio_user_access($1,false,array['music','settings'])", [other]);
     await login(other);
     await db.exec("select assign_studio_audio_playlist(array['workshop-track:draft'],'test')");

@@ -18,7 +18,7 @@ const sectionGroups = [
   { title: 'Магазин', sections: catalogSections },
   { title: 'Управление', sections: ['music', 'settings'] as const },
 ];
-type User = { id: string; email: string | null; name: string; created_at: string; full_access: boolean; sections: StudioSection[] };
+type User = { id: string; email: string | null; name: string; created_at: string; full_access: boolean; sections: StudioSection[]; is_owner: boolean };
 type UserAccess = Pick<User, 'full_access' | 'sections'>;
 
 function RoleEditor({ user, close, saved }: { user: User; close: () => void; saved: (access: UserAccess) => void }) {
@@ -83,7 +83,7 @@ function RoleEditor({ user, close, saved }: { user: User; close: () => void; sav
 
           {full ? <div className={css.permissionsFull}>
             <ShieldCheck size={23} aria-hidden="true" />
-            <p>Редактирование всех разделов, назначение прав и удаление других пользователей.</p>
+            <p>Редактирование всех разделов и управление пользователями. Аккаунт владельца защищён.</p>
           </div> : <div className={css.permissionGroups}>
             {sectionGroups.map(({ title, sections: group }) => (
               <fieldset key={title}>
@@ -195,10 +195,11 @@ export function StudioUsers({ self }: { self: string }) {
             <tbody>{users.slice(0, pageSize).map(user => (
               <tr key={user.id}>
                 <th scope="row"><strong>{user.name}</strong>{user.id === self && <small> · Ты</small>}{user.email && <div>{user.email}</div>}</th>
-                <td>{user.full_access ? <span className={css.badge}>Полный доступ</span>
+                <td>{user.is_owner ? <span className={css.badge}>Владелец</span>
+                  : user.full_access ? <span className={css.badge}>Полный доступ</span>
                   : user.sections.length ? user.sections.map(section => labels[section]).join(', ') : 'Без доступа'}</td>
                 <td><time dateTime={user.created_at}>{new Date(user.created_at).toLocaleDateString('ru-RU')}</time></td>
-                <td>{user.id !== self && <div className={css.toolbar}>
+                <td>{user.is_owner ? <small>Аккаунт защищён</small> : user.id !== self && <div className={css.toolbar}>
                   <Button variant="secondary" aria-label={`Изменить права: ${user.name}`} onClick={() => { setNotice(''); setEditing(user); }}>Изменить права</Button>
                   <Button variant="danger" aria-label={`Удалить пользователя: ${user.name}`} onClick={() => { setNotice(''); setRemoving(user); }}>Удалить</Button>
                 </div>}</td>

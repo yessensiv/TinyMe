@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { studioKey, type Studio } from '@/domain/studio';
-import { loadActiveStudio } from './studio-catalog';
+import { catalogRefreshMs, loadActiveStudio } from './studio-catalog';
 import { communityCloud } from './community-client';
 import { workshopCatalogEvent, workshopStorageKey } from '@/domain/workshop-catalog';
 
@@ -24,7 +24,7 @@ export function useStudio(forEditor = false) {
       if (!e.key || e.key === studioKey || e.key === workshopStorageKey) refresh();
     }
     refresh();
-    const poll = communityCloud ? window.setInterval(() => { if (!document.hidden) void refresh(); }, 15_000) : undefined;
+    const poll = communityCloud ? window.setInterval(() => { if (!document.hidden) void refresh(); }, catalogRefreshMs) : undefined;
     window.addEventListener('focus', refresh);
     window.addEventListener('storage', storage);
     window.addEventListener(workshopCatalogEvent, refresh);

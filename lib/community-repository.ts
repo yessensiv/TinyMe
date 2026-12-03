@@ -32,42 +32,74 @@ export function writeLocalCommunity(storage: Pick<Storage,'getItem'|'setItem'>, 
 }
 type Row=Record<string,unknown>;
 const value=(r:Row,k:string)=>String(r[k]??'');
+let cloudCatalog: {
+  source: Awaited<ReturnType<typeof loadPublishedProducts>>;
+  products: CommunityState['products'];
+} | undefined;
+
 export async function loadCloudCatalog() {
-  return (await loadPublishedProducts()).map(product => ({ ...product, archived: false }));
+  const source = await loadPublishedProducts();
+  if (cloudCatalog?.source !== source) {
+    cloudCatalog = { source, products: source.map(product => ({ ...product, archived: false })) };
+  }
+  return cloudCatalog.products;
 }
-export async function loadCloudCommunity(includeAccountData: boolean):Promise<CommunityState> {
+const communityTables = ['community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites'] as const;
+
+async function loadCommunityRows(owner: string | null): Promise<Row[][]> {
   const client=communityClient;if(!client)throw Error('Для общей базы настройте Supabase URL и публичный ключ.');
-  const tables=['community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites'];
-  const [products,result] = await Promise.all([loadCloudCatalog(), Promise.all(tables.map(async table=>{
-    if (!includeAccountData && (table === 'shopping_cart' || table === 'product_favorites')) {
-      return { data: [], error: null };
-    }
+  const snapshot = await client.rpc('community_snapshot');
+  if (!snapshot.error) {
+    const data = snapshot.data as { viewer: string | null } & Record<typeof communityTables[number], Row[]>;
+    if (data.viewer !== owner) throw Error('Аккаунт изменился. Обновляем данные сообщества.');
+    const rows = communityTables.map(table => data[table]);
+    // Use the existing paged read when any table reaches the snapshot limit.
+    if (rows.every(entries => entries.length < 1000)) return rows;
+  } else if (snapshot.error.code !== 'PGRST202') {
+    throw Error(`Не удалось открыть общую базу: ${snapshot.error.message}`);
+  }
+
+  return Promise.all(communityTables.map(async table=>{
+    const personal = table === 'shopping_cart' || table === 'product_favorites';
+    if (personal && !owner) return [];
     const rows:Row[]=[];
     for(let from=0;from<10000;from+=1000){
-      const keys=table==='selection_products'?['selection_id','product_id']:table==='review_likes'?['review_id','user_id']:['shopping_cart','product_favorites'].includes(table)?['user_id','product_id']:table==='community_profiles'?['user_id']:['id'];
+      const keys=table==='selection_products'?['selection_id','product_id']:table==='review_likes'?['review_id','user_id']:personal?['product_id']:table==='community_profiles'?['user_id']:['id'];
       let query=client.from(table).select('*').range(from,from+999);
+      if (personal) query = query.eq('user_id', owner!);
       for(const key of keys)query=query.order(key);
-      const result=await query;if(result.error)return {data:rows,error:result.error};
+      const result=await query;
+      if (result.error) throw Error(`Не удалось открыть общую базу: ${result.error.message}`);
       rows.push(...result.data);if(result.data.length<1000)break;
     }
-    return {data:rows,error:null};
-  }))]);
-  const failure=result.find(r=>r.error)?.error;if(failure)throw Error(`Не удалось открыть общую базу: ${failure.message}`);
-  if(result.some(r=>(r.data?.length??0)>=10000))throw Error('Каталог превышает текущий лимит загрузки. Требуется постраничная загрузка.');
-  const [profiles,reviews,comments,likes,selections,entries,cart,favorites]=result.map(r=>(r.data??[]) as Row[]);
+    if (rows.length >= 10000) throw Error('Каталог превышает текущий лимит загрузки. Требуется постраничная загрузка.');
+    return rows;
+  }));
+}
+
+export async function loadCloudCommunity(owner: string | null): Promise<CommunityState> {
+  const [products, rows] = await Promise.all([loadCloudCatalog(), loadCommunityRows(owner)]);
+  const [profiles,reviews,comments,likes,selections,entries,cart,favorites] = rows;
+  const productsBySelection = new Map<string, string[]>();
+  for (const entry of entries) {
+    const id = value(entry, 'selection_id');
+    const ids = productsBySelection.get(id) ?? [];
+    ids.push(value(entry, 'product_id'));
+    productsBySelection.set(id, ids);
+  }
   return {version:1,
     products,
     profiles:profiles.map(p=>({id:value(p,'user_id'),name:value(p,'name'),bio:value(p,'bio'),public:!!p.is_public})),
     reviews:reviews.map(r=>({id:value(r,'id'),productId:value(r,'product_id'),userId:value(r,'user_id'),rating:Number(r.rating),text:value(r,'body'),createdAt:value(r,'created_at')})),
     comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),text:value(r,'body'),createdAt:value(r,'created_at')})),
     likes:likes.map(r=>({reviewId:value(r,'review_id'),userId:value(r,'user_id')})),
-    selections:selections.map(r=>({id:value(r,'id'),userId:value(r,'user_id'),title:value(r,'title'),description:value(r,'description'),public:!!r.is_public,productIds:entries.filter(e=>e.selection_id===r.id).map(e=>value(e,'product_id'))})),
+    selections:selections.map(r=>({id:value(r,'id'),userId:value(r,'user_id'),title:value(r,'title'),description:value(r,'description'),public:!!r.is_public,productIds:productsBySelection.get(value(r,'id'))??[]})),
     cart:cart.map(r=>({userId:value(r,'user_id'),productId:value(r,'product_id'),quantity:Number(r.quantity)})),
     favorites:favorites.map(r=>({userId:value(r,'user_id'),productId:value(r,'product_id')}))};
 }
 export async function writeCloudCommunity(state: CommunityState, actor:Actor|null, action:CommunityAction) {
   const client=communityClient;if(!client||!actor)throw Error('Войдите в общий аккаунт.');
-  applyCommunityAction(state,actor,action);
+  const next = applyCommunityAction(state,actor,action);
   const user_id=actor.id;
   let result;
   switch(action.type){
@@ -98,7 +130,7 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
           ? studio.items.map(entry => entry.id === item.id ? item : entry)
           : [...studio.items, item];
       });
-      return;
+      return next;
     case 'profile':result=await client.from('community_profiles').upsert({user_id,name:action.name.trim(),bio:action.bio.trim(),is_public:action.public}).select('user_id').single();break;
     case 'cart':result=action.quantity?await client.from('shopping_cart').upsert({user_id,product_id:action.productId,quantity:action.quantity}).select('product_id').single():await client.from('shopping_cart').delete().eq('user_id',user_id).eq('product_id',action.productId);break;
     case 'favorite':result=action.active?await client.from('product_favorites').upsert({user_id,product_id:action.productId},{ignoreDuplicates:true}):await client.from('product_favorites').delete().eq('user_id',user_id).eq('product_id',action.productId);break;
@@ -111,4 +143,5 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
     case 'deleteSelection':result=await client.from('product_selections').delete().eq('id',action.id).eq('user_id',user_id);break;
   }
   if(result?.error)throw Error(result.error.message);
+  return next;
 }

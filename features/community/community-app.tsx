@@ -1,15 +1,15 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useLocalAccount } from '@/lib/use-local-account';
 import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
 import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
 import FurniturePreview from '@/components/FurniturePreview';
 import { shopProductPath } from '@/domain/shop';
 import { ratingFor, type Review, type CommunityState } from '@/domain/community';
-import { useCommunity } from '@/lib/use-community';
-import { canOpenStudioSection, useStudioAccess } from '@/lib/use-studio-access';
+import type { useCommunity } from '@/lib/use-community';
+import { canOpenStudioSection } from '@/lib/use-studio-access';
+import { useCommunitySession } from './community-session';
 import { Catalog, CatalogBackLink, CatalogHeading, CommunityPage, ProfilePage, SelectionPage } from './workspace';
 import { AddToSelection } from './editors';
 import workspace from './workspace.module.css';
@@ -42,9 +42,7 @@ function Rating({state,id}:{state:CommunityState;id:string}){const r=ratingFor(s
 function ShareButton(){const [status,setStatus]=useState('');async function copy(){try{if(!navigator.clipboard)throw Error('UNAVAILABLE');await navigator.clipboard.writeText(window.location.href);setStatus('Ссылка скопирована');}catch{setStatus('Скопируйте адрес из строки браузера');}}return <><button type="button" className={styles.quiet} onClick={()=>void copy()}><Share2 size={16}/>Поделиться</button><span role="status">{status}</span></>;}
 
 export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}){
-  const { account } = useLocalAccount();
-  const { access } = useStudioAccess(account);
-  const model=useCommunity();
+  const { access, model } = useCommunitySession();
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {

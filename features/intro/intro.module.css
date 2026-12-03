@@ -59,15 +59,15 @@
 @media (prefers-reduced-motion: reduce) { .gear, .letter, .ambientFog::before, .ambientFog::after { animation: none; } }
 
 /* Camera advances into the hollow; the curtain survives the route change. */
-.journey[data-phase="entering"] .scene { animation: enterHead 1350ms cubic-bezier(.6, 0, .3, 1) forwards; transform-origin: 49% 57%; }
+.journey[data-phase="entering"] .scene { animation: enterHead 500ms cubic-bezier(.6, 0, .3, 1) forwards; transform-origin: 49% 57%; }
 .journey[data-phase="entering"] .corner,
 .journey[data-phase="entering"] .caption,
 .journey[data-phase="entering"] .ornaments { transition: opacity 450ms ease; opacity: 0; }
 .journey[data-phase="entering"] .invitation { animation: invitationFade 400ms ease forwards; }
-.entryDarkness { position: fixed; z-index: 100; inset: 0; overflow: hidden; background: var(--color-page, #16141c); animation: enterDarkness 1350ms ease forwards; cursor: progress; }
+.entryDarkness { position: fixed; z-index: 100; inset: 0; overflow: hidden; background: var(--color-page, #16141c); animation: enterDarkness 500ms ease forwards; cursor: progress; }
 .entryMist { position: absolute; inset: -25%; background: radial-gradient(ellipse at 30% 40%, #9a7aab40, transparent 55%), radial-gradient(ellipse at 75% 65%, #86678d40, transparent 50%); filter: blur(24px); }
-.journey[data-phase="revealing"] .entryDarkness { animation: leaveDarkness 1600ms ease-in-out forwards; }
-.journey[data-phase="revealing"] .entryMist { animation: scatterMist 1600ms ease-out forwards; }
+.journey[data-phase="revealing"] .entryDarkness { animation: leaveDarkness 350ms ease-out forwards; }
+.journey[data-phase="revealing"] .entryMist { animation: scatterMist 350ms ease-out forwards; }
 @keyframes enterHead {
   0% { transform: scale(1); filter: brightness(1); }
   55% { filter: brightness(.75); }
