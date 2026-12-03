@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useLocalAccount } from '@/lib/use-local-account';
 import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpRight, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, Trash2 } from 'lucide-react';
+import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
 import FurniturePreview from '@/components/FurniturePreview';
+import { shopProductPath } from '@/domain/shop';
 import { ratingFor, type Review, type CommunityState } from '@/domain/community';
 import { useCommunity } from '@/lib/use-community';
-import { Catalog, CatalogBackLink, CommunityPage, ProfilePage, SelectionPage } from './workspace';
+import { canOpenStudioSection, useStudioAccess } from '@/lib/use-studio-access';
+import { Catalog, CatalogBackLink, CatalogHeading, CommunityPage, ProfilePage, SelectionPage } from './workspace';
 import { AddToSelection } from './editors';
 import workspace from './workspace.module.css';
 
@@ -41,20 +43,33 @@ function ShareButton(){const [status,setStatus]=useState('');async function copy
 
 export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}){
   const { account } = useLocalAccount();
+  const { access } = useStudioAccess(account);
   const model=useCommunity();
   const router = useRouter();
+  const pathname = usePathname();
   useEffect(() => {
     if (view === 'community' && model.actor && new URLSearchParams(window.location.search).get('profile') === '1') {
       router.replace(path('/profiles', model.actor.id));
     }
   }, [view, model.actor, router]);
   return <main className={`${styles.page} ${workspace.workspace}`}>
-    <header className={styles.header}><Link href="/room" className={styles.brand}>tiny me<span>.</span></Link><nav aria-label="Каталог и сообщество"><Link aria-current={view==='catalog'?'page':undefined} href="/catalog">Каталог</Link><Link aria-current={view==='community'?'page':undefined} href="/community">Сообщество</Link>{model.actor&&<Link aria-current={view==='profile' && id===model.actor.id?'page':undefined} href={path('/profiles',model.actor.id)}>Мой профиль</Link>}{account?.role === 'admin' && <Link href="/admin">Мастерская</Link>}</nav><Link className={styles.roomLink} href="/room">В комнату <ArrowUpRight size={16}/></Link></header>
+    <header className={`${styles.header} ${workspace.navigation}`}>
+      <Link href="/" className={styles.brand} aria-label="TinyMe, главная">tiny me<span>.</span></Link>
+      <nav aria-label="Разделы TinyMe">
+        <Link aria-current={view === 'catalog' ? 'page' : view === 'product' ? 'location' : undefined} href="/catalog"><Armchair size={17} aria-hidden="true"/>Каталог</Link>
+        <Link aria-current={view === 'community' ? 'page' : view === 'selection' ? 'location' : undefined} href="/community"><Users size={17} aria-hidden="true"/>Сообщество</Link>
+        {model.actor && <Link aria-current={view === 'profile' && id === model.actor.id ? 'page' : undefined} href={path('/profiles', model.actor.id)}><UserRound size={17} aria-hidden="true"/>Мой профиль</Link>}
+        {canOpenStudioSection(access, 'overview') && <Link className={workspace.adminLink} href="/admin">Мастерская</Link>}
+      </nav>
+      <div className={workspace.navigationActions}>
+        {model.ready && !model.actor && <Link className={workspace.loginLink} href={{ pathname: '/login', query: { next: pathname } }}>Войти</Link>}
+        <Link className={`${styles.roomLink} ${workspace.roomLink}`} href="/room"><DoorOpen size={17} aria-hidden="true"/>В комнату</Link>
+      </div>
+    </header>
+    {view === 'catalog' && <CatalogHeading/>}
     {!model.cloud&&<p className={styles.mode}><LockKeyhole size={14}/>Локальный режим · профили, отзывы и подборки доступны только в этом браузере.</p>}
     {model.error&&<div role="alert" className={styles.error}>{model.error}{!model.ready&&<button type="button" onClick={()=>void model.reload()}>Повторить загрузку</button>}</div>}
     {!model.ready?<p role="status" className={styles.loading}>Открываем каталог…</p>:<>
-      {!model.actor&&<Access/>}
-
       {view==='catalog'&&<Catalog model={model}/>}
       {view==='product'&&<ProductPage model={model} id={id??''}/>}
       {view==='community'&&<CommunityPage model={model}/>}
@@ -62,11 +77,6 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
       {view==='selection'&&<SelectionPage model={model} id={id??''}/>}
     </>}
   </main>;
-}
-function Access() {
-  const next = usePathname();
-  return <aside className={styles.access}><div><strong>Аккаунт TinyMe</strong><p>Войдите, чтобы оставить отзыв или создать подборку.</p></div>
-    <Link className={styles.primary} href={{pathname:'/login',query:{next}}}>Войти</Link></aside>;
 }
 function ProductPage({model,id}:{model:Model;id:string}){
   const p=model.state.products.find(p=>p.id===id&&!p.archived);
@@ -90,8 +100,11 @@ function ProductPage({model,id}:{model:Model;id:string}){
           <div><dt>Цена в монетах</dt><dd>{p.price} <span aria-hidden="true">◈</span></dd></div>
           <div><dt>Размер в клетках</dt><dd>{p.w} × {p.h}</dd></div>
         </dl>
-        <div className={item.collections}><AddToSelection model={model} productId={id}/></div>
-        <div className={item.actions}><a href="#reviews" className={styles.primary}><MessageCircle size={16}/>{model.actor ? own ? 'Мой отзыв' : 'Оставить отзыв' : 'К отзывам'}</a><ShareButton/></div>
+        <div className={item.actions}>
+          <Link href={shopProductPath(id)} className={styles.primary}><ShoppingBag size={16} aria-hidden="true"/>Открыть в магазине</Link>
+          <AddToSelection model={model} productId={id}/>
+        </div>
+        <div className={item.actions}><a href="#reviews" className={styles.quiet}><MessageCircle size={16}/>{model.actor ? own ? 'Мой отзыв' : 'Оставить отзыв' : 'К отзывам'}</a><ShareButton/></div>
       </div>
     </section>
     <section id="reviews" className={item.feedback}><h2>Отзывы <span>{reviews.length}</span></h2>

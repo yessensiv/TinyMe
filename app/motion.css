@@ -11,7 +11,7 @@
   /* Distinct names replay on navigation without keys, remounts or event delays.
      Opacity only: never transform an ancestor of the expanded room dialog. */
   .page-content {
-    animation-duration: var(--duration-page);
+    animation-duration: var(--duration-fast);
     animation-timing-function: var(--ease-page);
     animation-fill-mode: backwards;
   }
@@ -26,7 +26,7 @@
      heading animation or remounting the persistent room and audio player. */
   .page-content .page-heading { animation: none; }
   .immersive[data-view=room] .immersive-room {
-    animation: view-room-in var(--duration-page) var(--ease-page) backwards;
+    animation: view-room-in var(--duration-fast) var(--ease-page) backwards;
   }
 
   .app-shell button,
@@ -102,13 +102,13 @@
 
 .product-card:focus-within { border-color: var(--tone-3); }
 
-@keyframes view-room-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes view-shop-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes view-inventory-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes view-music-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes view-stats-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes view-settings-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes view-profile-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes view-room-in { from { opacity: .86; } to { opacity: 1; } }
+@keyframes view-shop-in { from { opacity: .86; } to { opacity: 1; } }
+@keyframes view-inventory-in { from { opacity: .86; } to { opacity: 1; } }
+@keyframes view-music-in { from { opacity: .86; } to { opacity: 1; } }
+@keyframes view-stats-in { from { opacity: .86; } to { opacity: 1; } }
+@keyframes view-settings-in { from { opacity: .86; } to { opacity: 1; } }
+@keyframes view-profile-in { from { opacity: .86; } to { opacity: 1; } }
 @keyframes cozy-panel-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 
 @media (prefers-reduced-motion: reduce) {

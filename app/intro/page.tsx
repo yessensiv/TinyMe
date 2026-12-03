@@ -1,4 +1,4 @@
-import { EnterRoomLink } from "@/features/intro/entry-transition";
+import { ContinueIntroLink } from "@/features/intro/entry-transition";
 import { IntroOrnaments, IntroSprout, Hourglass } from "@/features/intro/intro-ornaments";
 import { PixelGears } from "@/features/intro/pixel-gears";
 import { PixelHead } from "@/features/intro/pixel-head";
@@ -38,6 +38,6 @@ export default function IntroPage() {
       </div>
     </div>
     <p className={styles.caption}><span aria-hidden="true">N</span><span className={styles.captionText}>МАЛЕНЬКОЕ<br />ВНУТРЕННЕЕ<br />ПРОСТРАНСТВО</span></p>
-    <EnterRoomLink />
+    <ContinueIntroLink />
   </main>;
 }
