@@ -28,8 +28,8 @@ import { compatibleDecor, shopCollectionTitle, shopDescriptions } from '@/domain
 import type { WorkshopProduct } from '@/domain/workshop-catalog';
 import { characterDetails } from '@/engine/character-miniatures';
 import { posterArt } from '@/engine/poster-assets';
-import { useStudio } from '@/lib/use-studio';
-import { studioProducts } from '@/domain/studio';
+import { studioProducts, type Studio } from '@/domain/studio';
+import { communityClient, communityCloud } from '@/lib/community-client';
 import FurniturePreview from './FurniturePreview';
 import Select from './Select';
 import ShopCard from './ShopCard';
@@ -52,6 +52,8 @@ const descriptionOf = (product: WorkshopProduct) =>
 
 type Props = {
   active: boolean;
+  owner?: string;
+  workshop: { data: Studio | null; error: string };
   productId?: string;
   filters: ShopFilters;
   returnTarget?: string;
@@ -68,6 +70,8 @@ type Props = {
 
 export default function RoomShop({
   active,
+  owner,
+  workshop,
   productId,
   filters,
   returnTarget,
@@ -81,7 +85,6 @@ export default function RoomShop({
   onInspect,
   onNotice,
 }: Props) {
-  const workshop = useStudio();
   const [draft, setDraft] = useState<string | null>(null);
   const [limit, setLimit] = useState(24);
   const [compact, setCompact] = useState(false);
@@ -172,15 +175,30 @@ export default function RoomShop({
     return () => clearTimeout(timer);
   }, [draft, search, filters, onFiltersChange]);
   const newOnly = filters.newOnly ?? filters.category === 'new';
-  const [favorites, setFavorites] = useState<Set<string> | null>(null);
+  const [savedFavorites, setFavorites] = useState<{ owner?: string; ids: Set<string> } | null>(null);
+  const favorites = savedFavorites && savedFavorites.owner === owner ? savedFavorites.ids : null;
+  const favoriteMutation = useRef(false);
 
   useEffect(() => {
+    if (communityCloud) {
+      if (!owner || !communityClient || !active) return;
+      const client = communityClient;
+      let mounted = true;
+      async function read() {
+        if (favoriteMutation.current) return;
+        const { data, error } = await client.from('product_favorites').select('product_id').eq('user_id', owner!);
+        if (mounted && !favoriteMutation.current && !error) setFavorites({ owner, ids: new Set(data.map(row => row.product_id)) });
+      }
+      void read();
+      window.addEventListener('focus', read);
+      return () => { mounted = false; window.removeEventListener('focus', read); };
+    }
     const load = () => {
       let ids: unknown = [];
       try {
         ids = JSON.parse(localStorage.getItem(favoritesKey) ?? '[]');
       } catch {}
-      setFavorites(new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []));
+      setFavorites({ owner, ids: new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : []) });
     };
     const sync = (event: StorageEvent) => {
       if (event.key === favoritesKey || event.key === null) load();
@@ -188,7 +206,7 @@ export default function RoomShop({
     load();
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, []);
+  }, [active, owner]);
 
   const visibleProducts = useMemo(() => {
     const terms = normalize(search).split(/\s+/).filter(Boolean);
@@ -252,15 +270,25 @@ export default function RoomShop({
     onFiltersChange({ ...filters, ...changes });
   }
 
-  function toggleFavorite(id: string) {
+  async function toggleFavorite(id: string) {
+    if (!favorites || favoriteMutation.current) return;
     const next = new Set(favorites);
     if (next.has(id)) next.delete(id);
     else next.add(id);
     try {
-      localStorage.setItem(favoritesKey, JSON.stringify([...next]));
-      setFavorites(next);
+      favoriteMutation.current = true;
+      if (communityCloud) {
+        if (!communityClient || !owner) return;
+        const { error } = await (next.has(id)
+          ? communityClient.from('product_favorites').upsert({ user_id: owner, product_id: id }, { ignoreDuplicates: true })
+          : communityClient.from('product_favorites').delete().eq('user_id', owner).eq('product_id', id));
+        if (error) throw error;
+      } else localStorage.setItem(favoritesKey, JSON.stringify([...next]));
+      setFavorites({ owner, ids: next });
     } catch {
-      onNotice('Не удалось сохранить избранное на устройстве.');
+      onNotice('Не удалось сохранить избранное.');
+    } finally {
+      favoriteMutation.current = false;
     }
   }
 
@@ -345,7 +373,7 @@ export default function RoomShop({
     return (
       <button
         type="button"
-        className="button small primary shop-buy"
+        className={shortage > 0 ? "button small secondary shop-buy" : "button small primary shop-buy"}
         disabled={busy || !!pending || bought}
         aria-disabled={shortage > 0 || undefined}
         title={shortage > 0 ? `Нужно ещё ${shortage} монет` : undefined}
@@ -528,9 +556,8 @@ export default function RoomShop({
   return (
     <section className="shop-showcase" aria-labelledby="shop-title">
       <header className="shop-heading">
-        <div className="shop-heading-copy">
-          <h1 id="shop-title">Магазин</h1><p>Мебель, свет и декор для твоей комнаты.</p>
-        </div>
+        <div>
+          <h1 id="shop-title">Магазин</h1><p>Мебель, свет и декор для твоей комнаты.</p></div>
         <div className="shop-heading-actions">
           <button
             type="button"
@@ -786,13 +813,6 @@ export default function RoomShop({
           </footer>
         </div>
       </dialog>
-      {!activeFilters.length && enabledBlocks.includes('Новинки') && !!fresh.length && (
-        <section className="shop-feature">
-          <h2>Новинки</h2>
-          <div className="shop-horizontal">{fresh.map((p) => card(p, true))}</div>
-        </section>
-      )}
-
       {!activeFilters.length && enabledBlocks.includes('Коллекции') && !!groups.length && (
         <section className="shop-feature shop-collections-strip">
           <h2>Подборки</h2>
@@ -834,7 +854,7 @@ export default function RoomShop({
       )}
       <section ref={results} className="shop-results" aria-labelledby="shop-results-title">
         <div className="shop-results-toolbar">
-          <h2 id="shop-results-title">{activeFilters.length ? 'Результаты' : 'Все вещи'}</h2>
+          <h2 id="shop-results-title" tabIndex={-1}>{activeFilters.length ? 'Результаты' : 'Все вещи'}</h2>
           <p className="search-count" role="status">
             Найдено: <b key={visibleProducts.length}>{visibleProducts.length}</b>
           </p>
@@ -903,6 +923,13 @@ export default function RoomShop({
           </>
         )}
       </section>
+
+      {!activeFilters.length && enabledBlocks.includes('Новинки') && !!fresh.length && (
+        <section className="shop-feature">
+          <h2>Новинки</h2>
+          <div className="shop-horizontal">{fresh.map((p) => card(p, true))}</div>
+        </section>
+      )}
       <dialog
         ref={drawer}
         className="shop-dialog shop-preview-dialog"

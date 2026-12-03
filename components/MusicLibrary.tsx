@@ -51,6 +51,9 @@ export default function MusicLibrary({
   const selectedList =
     music.music.playlists.find((p) => p.id === music.music.selectedPlaylist) ??
     music.music.playlists[0];
+  const sharedList = music.cloud && selectedList.id.startsWith('workshop-playlist:');
+  const personalLists = music.music.playlists.filter(p => p.id !== 'all' && (!music.cloud || !p.id.startsWith('workshop-playlist:')));
+  const editableList = selectedList.id !== 'all' && !sharedList;
   const listTracks = selectedList.trackIds
     .map((id) => music.music.tracks.find((t) => t.id === id))
     .filter((t) => !!t);
@@ -73,7 +76,7 @@ export default function MusicLibrary({
       </div>
       <p role="status" className="music-cloud-badge"><Cloud size={16} strokeWidth={1.75} aria-hidden="true"/>
         {music.loadError
-          ? "Не удалось открыть коллекцию. Проверьте доступ браузера к хранилищу."
+          ? "Не удалось открыть коллекцию. Попробуй ещё раз."
           : !music.loaded
             ? "Открываем коллекцию…"
             : music.saving
@@ -171,7 +174,7 @@ export default function MusicLibrary({
           <p className="storage-note">
             <HardDrive size={16}  strokeWidth={1.75}/>
             {music.cloud
-              ? "Музыка и плейлисты доступны после входа на других устройствах. Статистика прослушивания пока хранится здесь."
+              ? "Треки, плейлисты и история прослушивания доступны на устройствах, где ты вошёл в аккаунт."
               : "Музыка и статистика хранятся на этом устройстве. Войдите в аккаунт для облачной коллекции."}
           </p>
         </section>
@@ -191,7 +194,7 @@ export default function MusicLibrary({
               <div className="record-disc" />
             </div>
             <div>
-              <span className="eyebrow">{selectedList.id === "all" ? "ВСЕ ТВОИ ТРЕКИ" : "ЛИЧНЫЙ ПЛЕЙЛИСТ"}</span>
+              <span className="eyebrow">{selectedList.id === "all" ? "ВСЕ ТВОИ ТРЕКИ" : sharedList ? "ПЛЕЙЛИСТ МАСТЕРСКОЙ" : "ЛИЧНЫЙ ПЛЕЙЛИСТ"}</span>
               <h2>{selectedList.name}</h2>
               <p>
                 {listTracks.length} треков ·{" "}
@@ -201,7 +204,7 @@ export default function MusicLibrary({
                 мин
               </p>
             </div>
-            {selectedList.id !== "all" && (
+            {editableList && (
               <button
                 className="icon-button"
                 aria-label="Удалить плейлист"
@@ -223,7 +226,7 @@ export default function MusicLibrary({
           <p className="playlist-guidance">
             {selectedList.id === "all"
               ? "Здесь хранятся все загруженные треки. Нажми «В плейлист» рядом с песней, чтобы добавить её в свою подборку."
-              : `Новые загрузки попадут в «${selectedList.name}» и останутся в общей коллекции.`}
+              : sharedList ? "Треки в этом плейлисте обновляет мастерская." : `Новые загрузки попадут в «${selectedList.name}» и останутся в общей коллекции.`}
           </p>
           <div className="track-header">
             <span>#</span>
@@ -260,14 +263,14 @@ export default function MusicLibrary({
                 </small>
               </div>
               <span>{mm(t.duration)}</span>
-              <div className="track-actions"><div className="track-context-action">                {selectedList.id === "all" && (
+              <div className="track-actions"><div className="track-context-action">                {selectedList.id === "all" && !(music.cloud && t.workshop) && (
                   <button className="playlist-add" disabled={editing}
                     aria-label={`Добавить ${t.title} в плейлист`} aria-expanded={addingTrack === t.id}
                     aria-controls={`playlist-picker-${t.id}`} onClick={() => setAddingTrack(addingTrack === t.id ? null : t.id)}>
                     <ListPlus size={16} strokeWidth={1.75} aria-hidden="true" /><span>В плейлист</span>
                   </button>
                 )}
-{selectedList.id !== "all" && (                    <button
+{editableList && (                    <button
                       aria-label="Убрать из плейлиста"
                       disabled={editing}
                       onClick={() =>
@@ -289,14 +292,14 @@ export default function MusicLibrary({
                       <X size={16} strokeWidth={1.75}/><span>Убрать из плейлиста</span>
                     </button>
 )}</div><details className="track-more" onClick={e=>{ if ((e.target as HTMLElement).closest("button")) e.currentTarget.open=false; }}><summary aria-label={`Действия: ${t.title}`}><MoreHorizontal size={20} strokeWidth={1.75}/></summary><div className="track-menu"><button className="track-menu-play" onClick={()=>music.play(t.id)}>{music.current.id === t.id && music.playing ? <Pause size={16} strokeWidth={1.75}/> : <Play size={16} strokeWidth={1.75}/>}<span>{music.current.id === t.id && music.playing ? "Приостановить" : "Воспроизвести"}</span></button>
-                {selectedList.id === "all" && (
+                {selectedList.id === "all" && !(music.cloud && t.workshop) && (
                   <button className="playlist-add" disabled={editing}
                     aria-label={`Добавить ${t.title} в плейлист`} aria-expanded={addingTrack === t.id}
                     aria-controls={`playlist-picker-${t.id}`} onClick={() => setAddingTrack(addingTrack === t.id ? null : t.id)}>
                     <ListPlus size={16} strokeWidth={1.75} aria-hidden="true" /><span>В плейлист</span>
                   </button>
                 )}
-                {selectedList.id !== "all" && (
+                {editableList && (
                   <>
                     <button
                       aria-label="Выше"
@@ -353,13 +356,13 @@ export default function MusicLibrary({
               </div></details></div>
               {selectedList.id === "all" && addingTrack === t.id && (
                 <div className="track-playlist-picker" id={`playlist-picker-${t.id}`}>
-                  {music.music.playlists.length > 1 ? (
+                  {personalLists.length > 0 ? (
                     <label>Добавить в подборку
                       <Select value="" disabled={editing} aria-label={`Плейлист для ${t.title}`}
                         onValueChange={value => { if (value) music.addToPlaylist(t.id, value); }}
                         options={[
                           {value:'',label:'Выбери плейлист',disabled:true},
-                          ...music.music.playlists.filter(p => p.id !== "all").map(p => ({
+                          ...personalLists.map(p => ({
                             value:p.id,label:p.name+(p.trackIds.includes(t.id)?' · уже добавлен':''),disabled:p.trackIds.includes(t.id),
                           })),
                         ]}/>
@@ -370,14 +373,14 @@ export default function MusicLibrary({
               )}
             </div>
           ))}
-          {selectedList.id !== "all" && (
+          {editableList && (
             <label className="add-track-select">
               Добавить из коллекции
               <Select value="" disabled={editing} aria-label="Добавить из коллекции"
                 onValueChange={id => { if (id) music.addToPlaylist(id, selectedList.id); }}
                 options={[
                   {value:'',label:'Выберите трек',disabled:true},
-                  ...music.music.tracks.filter(t => !selectedList.trackIds.includes(t.id)).map(t => ({value:t.id,label:t.title})),
+                  ...music.music.tracks.filter(t => !selectedList.trackIds.includes(t.id) && !(music.cloud && t.workshop)).map(t => ({value:t.id,label:t.title})),
                 ]}/>
             </label>
           )}
@@ -386,7 +389,7 @@ export default function MusicLibrary({
             <svg className="upload-marching-border" aria-hidden="true"><rect width="100%" height="100%" rx="16" pathLength="100"/></svg>
             <Upload size={16}  strokeWidth={1.75}/>
             <strong>Перетащи сюда свою музыку</strong>
-            <span>MP3 или WAV · до 50 МБ на трек · {selectedList.id === "all" ? "в общую коллекцию" : `в «${selectedList.name}»`}</span>
+            <span>MP3 или WAV · до 50 МБ на трек · {!editableList ? "в общую коллекцию" : `в «${selectedList.name}»`}</span>
           </button>
         </section>
       </div>

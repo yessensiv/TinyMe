@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import packageInfo from "../package.json";
 import ThemeSelector from "./ThemeSelector";
 import LocalAccountPanel from "./LocalAccountPanel";
@@ -49,6 +50,8 @@ import {studioProducts} from '@/domain/studio';
 import { productOf as originalProductOf, placementError, Item, type Placement } from "@/domain/model";
 import { usePlacementHistory } from '@/lib/use-placement-history';
 import { useRoom } from "@/lib/use-room";
+import { communityCloud } from '@/lib/community-client';
+import { usePreferencesError } from '@/lib/player-preferences';
 import { useAtmosphere } from "@/lib/use-atmosphere";
 import { useWinterWind } from "@/lib/use-winter-wind";
 import { useRain } from "@/lib/use-rain";
@@ -97,17 +100,20 @@ function mm(seconds: number) {
 }
 export default function MyRoom({ initialView = 'room', initialProductId }: { initialView?: 'room' | 'graph' | 'shop'; initialProductId?: string }) {
   const r = useRoom();
+  const preferenceError = usePreferencesError();
+  const setNotice = r.setNotice;
+  useEffect(() => { if (preferenceError) setNotice(preferenceError); }, [preferenceError, setNotice]);
   const studio=useStudio();
   const liveProducts=useMemo(()=>new Map(studio.data?studioProducts(studio.data,false).map(p=>[p.id,p]):[]),[studio.data]);
   function productOf(i:Item){const original=originalProductOf(i);const live=liveProducts.get(i.productId);return live?{...original,name:live.name,category:live.category}:original;}
-  const progress = useProgress();
+  const progress = useProgress(r.user?.id);
   const growthActivities = useMemo(()=>skillActivities(progress.data),[progress.data]);
   const [growthTab,setGrowthTab]=useState<'skills'|'tasks'|'rewards'>('skills');
   const [focusedReward,setFocusedReward]=useState<string|undefined>();
   const growthRewards = useMemo(()=>displayedSkillRewards(progress.data).map(reward=>({...reward,selected:reward.id===focusedReward})),[progress.data,focusedReward]);
   const moves = usePlacementHistory(r.room.items, r.user?.id ?? 'guest', r.command, r.setNotice);
   const notificationSound = useNotificationSound();
-  const notifications = useNotifications({ scope: r.user?.id ?? "guest", loaded: r.loaded, activeMs: r.room.activeMs }, r.notice, notificationSound.play);
+  const notifications = useNotifications({ scope: r.user?.id ?? "guest", loaded: r.loaded, activeMs: r.room.activeMs }, r.notice, notificationSound.play, studio.data?.settings.reward);
   const motion = useRoomMotion();
   const resident = useRoomResident(r.user?.id ?? 'guest');
   const [wardrobe, setWardrobe] = useState(false);
@@ -279,21 +285,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
       if (value !== null && /^\d{1,7}$/.test(value)) setPurchaseThreshold(Number(value));
     } catch {}
   }, []);
-  const [hideShopDock, setHideShopDock] = useState(false);
-  useEffect(() => {
-    if (view !== 'shop') return;
-    const main = document.getElementById('main-content');
-    let last = main?.scrollTop ?? 0;
-    function scroll() {
-      const next = main?.scrollTop ?? 0;
-      if (next < 40 || Math.abs(next-last) > 6) {
-        setHideShopDock(next >= 40 && next > last);
-        last = next;
-      }
-    }
-    main?.addEventListener('scroll', scroll, {passive:true});
-    return () => main?.removeEventListener('scroll', scroll);
-  }, [view]);
   const dockReturn=useRef<HTMLElement|null>(null);
   const navigate=(next:string,nextProductId?:string)=>{
     const url = new URL(window.location.href);
@@ -345,7 +336,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
   const item = r.room.items.find((i) => i.id === selected);
   const inspectorItem = view === 'room' && !showcase && !colorDraft && !furnitureColor ? item : undefined;
   const colorItem = view === 'room' && !showcase && furnitureColor ? item : undefined;
-  const notificationCenter = <NotificationCenter notifications={notifications.notifications} onRemove={notifications.remove} inline={!!(inspectorItem || colorItem)} />;
+  const notificationCenter = <NotificationCenter notifications={view === 'shop' ? notifications.notifications.filter(entry => entry.kind !== 'coins') : notifications.notifications} onRemove={notifications.remove} inline={!!(inspectorItem || colorItem)} />;
   const draftError =
     item && draft
       ? placementError(r.room.items, item, draft.x, draft.y, draft.rotation, draft.parentId ?? null, draft.supportLevel??0, draft.wallHeight, draft.wallSide)
@@ -412,9 +403,9 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
       {restMode && <div className="rest-topbar">
         <div className="rest-atmosphere" role="group" aria-label="Атмосфера в режиме отдыха">
           <button className="button secondary" aria-expanded={rainOpen} aria-controls="rain-settings" onClick={()=>setRainOpen(!rainOpen)}><CloudRain size={16} strokeWidth={1.75}/>Атмосфера</button>
-          <Select aria-label="Свет в режиме отдыха" value={lighting.mode} onValueChange={value=>lighting.choose(value as 'auto'|'day'|'evening'|'night')} options={[{value:'auto',label:'Авто'},{value:'day',label:'День'},{value:'evening',label:'Вечер'},{value:'night',label:'Ночь'}]}/>
-          <Select aria-label="Сезон в режиме отдыха" value={season.mode} onValueChange={value=>season.choose(value as typeof season.mode)} options={[{value:'auto',label:'Авто · сезон'},...seasons.map(value=>({value,label:seasonNames[value]}))]}/>
-          <Select aria-label="Движение персонажа" value={resident.mode} onValueChange={value=>resident.choose(value as typeof resident.mode)} options={[{value:'auto',label:'Житель · сам'},{value:'direct',label:'Идти по клику'},{value:'paused',label:'Житель · пауза'},{value:'hidden',label:'Скрыть жителя'}]}/>
+          <Select aria-label="Свет в режиме отдыха" disabled={!lighting.ready} value={lighting.mode} onValueChange={value=>lighting.choose(value as 'auto'|'day'|'evening'|'night')} options={[{value:'auto',label:'Авто'},{value:'day',label:'День'},{value:'evening',label:'Вечер'},{value:'night',label:'Ночь'}]}/>
+          <Select aria-label="Сезон в режиме отдыха" disabled={!season.ready} value={season.mode} onValueChange={value=>season.choose(value as typeof season.mode)} options={[{value:'auto',label:'Авто · сезон'},...seasons.map(value=>({value,label:seasonNames[value]}))]}/>
+          <Select aria-label="Движение персонажа" disabled={!resident.lookReady} value={resident.mode} onValueChange={value=>resident.choose(value as typeof resident.mode)} options={[{value:'auto',label:'Житель · сам'},{value:'direct',label:'Идти по клику'},{value:'paused',label:'Житель · пауза'},{value:'hidden',label:'Скрыть жителя'}]}/>
           {!motion.enabled && <button className="button secondary" disabled={motion.reduced} onClick={motion.toggle}>{motion.reduced?'Движение ограничено системой':'Включить движение'}</button>}
         </div>
         <button ref={restExit} className="button secondary rest-exit" onClick={()=>{setRainOpen(false);setRestMode(false);}}><X size={16} strokeWidth={1.75}/>Вернуться <span>· Esc</span></button>
@@ -502,13 +493,14 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     {lighting.daylight>.5?<Sun size={16} strokeWidth={1.75}/>:<Moon size={16} strokeWidth={1.75}/>}
                     <Select aria-label="Режим освещения" variant="quiet"
                       title="Авто: рассвет 06:00–08:00, закат 18:00–20:00 по времени устройства"
-                      value={lighting.mode} onValueChange={value => lighting.choose(value as 'auto'|'day'|'evening'|'night')}
+                      disabled={!lighting.ready} value={lighting.mode} onValueChange={value => lighting.choose(value as 'auto'|'day'|'evening'|'night')}
                       options={[
                         {value:'auto', label:lighting.mode==='auto' ? `Авто · ${lightingName(lighting.daylight)}` : 'Авто'},
                         {value:'day', label:'День'}, {value:'evening', label:'Вечер'}, {value:'night', label:'Ночь'},
                       ]}/>
                   </div>
                   <RoomCanvas
+                    active={view === 'room'}
                     accentLights={accentLights.value}
                     season={season.season}
                     onInteract={id => { void r.command('toggle', {id}); }}
@@ -575,7 +567,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                         <div className="accent-settings-panel" aria-label="Настройки вечернего света">
                           <div className="light-panel-heading"><strong>Вечерний свет</strong><button type="button" className="icon-button" aria-label="Закрыть настройки света" onClick={e=>{const details=e.currentTarget.closest("details");if(details){details.open=false;details.querySelector("summary")?.focus();}}}><X size={18}/></button></div>
                           <div className="accent-settings-content">
-                      <div className="accent-light-controls" role="group" aria-label="Вечернее освещение" title="Настройки света сохраняются на этом устройстве">
+                      <div className="accent-light-controls" role="group" aria-label="Вечернее освещение">
                         <button type="button" className="room-tool accent-light-toggle" aria-pressed={accentLights.value.garland} aria-label="Гирлянда" disabled={!accentLights.ready || !accentLights.value.garlandInstalled} onClick={()=>accentLights.toggle('garland')}>
                           <Sparkles size={16} strokeWidth={1.75}/>Гирлянда <span aria-hidden="true">{!accentLights.value.garlandInstalled?'Убрана':accentLights.value.garland?'Вкл':'Выкл'}</span>
                         </button>
@@ -583,7 +575,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                           <LampDesk size={16} strokeWidth={1.75}/>Подсветка стола <span aria-hidden="true">{accentLights.value.desk?'Вкл':'Выкл'}</span>
                         </button>
                       </div>
-                          <p className="light-save-hint">Настройки сохраняются на устройстве</p>
+                          <p className="light-save-hint">{communityCloud ? 'Настройки сохраняются в аккаунте' : 'Настройки сохраняются на устройстве'}</p>
                           {(['garland','desk'] as const).map(source=>{
                             const name=source==='garland'?'Гирлянда':'Подсветка стола';
                             const colorKey=source==='garland'?'garlandColor':'deskColor';
@@ -641,7 +633,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     onSkill={resident.sendSkill}
                     onRewards={()=>{setGrowthTab('rewards');setFocusedReward(undefined);setView('progress');}}
                     onStyle={() => setWardrobe(true)} styleReady={resident.lookReady}
-                    disabled={r.busy || !r.loaded || !!draft || !!colorDraft || !!furnitureColor}
+                    disabled={r.busy || !r.loaded || !resident.lookReady || !!draft || !!colorDraft || !!furnitureColor}
                     motion={motion.enabled} reduced={motion.reduced} onEnableMotion={motion.toggle}
                     onMode={resident.choose} onAction={resident.send}/>}
                   {rainOpen && !restMode && <RainPanel atmosphere={atmosphere} wind={wind} winter={season.season==='winter'} rain={rain} storm={storm} onClose={()=>setRainOpen(false)}/>}
@@ -656,7 +648,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     <div className="zoom-controls tabular-nums">
                       <button aria-label={motion.reduced ? 'Анимация отключена настройкой уменьшения движения' : motion.enabled ? 'Остановить анимацию' : 'Включить анимацию'}
                         title={motion.reduced ? 'В системе включено уменьшение движения' : motion.enabled ? 'Остановить анимацию' : 'Включить анимацию'}
-                        aria-pressed={motion.enabled} disabled={motion.reduced} onClick={motion.toggle}><Sparkles size={16} strokeWidth={1.75}/></button>
+                        aria-pressed={motion.enabled} disabled={motion.reduced || !motion.ready} onClick={motion.toggle}><Sparkles size={16} strokeWidth={1.75}/></button>
                       <button
                         aria-label={
                           expanded ? "Свернуть комнату" : "Развернуть комнату"
@@ -720,7 +712,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             onCompleted={(message,id)=>{notifications.notify({kind:'info',title:'Шаг к новому мастерству',message});if(resident.mode==='auto')resident.reactSkill(id);}} />}
           {view === 'graph' && <ProgressGraph data={progress.data} loaded={progress.loaded} error={progress.error} context={graphContext}
             onNavigate={context=>openGraph(context.skill,context.focus)} onRoom={()=>navigate('room')} onProgress={()=>navigate('progress')} command={progress.command}/>}
-          <RoomShop active={view === 'shop'} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
+          <RoomShop active={view === 'shop'} owner={r.user?.id} workshop={studio} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
             balance={r.room.balance} ownedCounts={ownedCounts} threshold={purchaseThreshold}
             busy={r.busy || !r.loaded} onNavigate={id => navigate('shop', id)} onInspect={product => setInspect({ product })}
             onNotice={r.setNotice} onPurchase={async product => {
@@ -785,7 +777,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             playing={music.playing} currentId={music.current.id} onPlay={music.play} onBrowse={() => setView("music")} />}
           {view === "profile" && <>
             <div className="page-heading"><h1>Мой профиль</h1></div>
-            <LocalAccountPanel/>
+            {communityCloud && r.user ? <Link className="button secondary" href={'/profiles/' + encodeURIComponent(r.user.id)}>Открыть профиль</Link> : <LocalAccountPanel/>}
           </>}
           {view === "settings" && (
             <>
@@ -812,9 +804,9 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                 </section>
                 <section className="settings-card">
                   <HardDrive size={16} strokeWidth={1.75}/>
-                  <h2>Локальное сохранение</h2>
-                  <p>Комната, покупки, музыка и прогресс остаются в этом браузере. Аккаунт определяет доступ к мастерской.</p>
-                  <button className="button primary" onClick={()=>setView('profile')}>О сохранении</button>
+                  <h2>{communityCloud ? 'Сохранение в аккаунте' : 'Локальное сохранение'}</h2>
+                  <p>{communityCloud ? 'Комната, монеты, покупки, избранное, прогресс и музыка доступны на устройствах, где ты вошёл в аккаунт.' : 'Комната, покупки, музыка и прогресс остаются в этом браузере.'}</p>
+                  {communityCloud && r.user ? <Link className="button primary" href={'/profiles/' + encodeURIComponent(r.user.id)}>Мой профиль</Link> : <button className="button primary" onClick={()=>setView('profile')}>О сохранении</button>}
                 </section>
                 <section className="settings-card">
                   <Volume2 size={16}  strokeWidth={1.75}/>
@@ -839,11 +831,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                   </p>
                   <p className="footnote">
                     Рабочая версия · {packageInfo.version}
-                    <br />
-                    Комната и монеты — на этом устройстве.
-                    <br />
-                    Музыка, плейлисты и статистика — на
-                    этом устройстве.
                   </p>
                 </section>
                 <section className="settings-card notification-sound-settings">
@@ -885,7 +872,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           )}
         </div>
       </main>
-      <div className={view === 'shop' ? 'shop-unified-dock' : undefined} data-hidden={view === 'shop' && hideShopDock && !islandOpen}>
+      <div className={view === 'shop' ? 'shop-unified-dock' : undefined}>
       <footer ref={restPlayer} className="player" data-expanded={islandOpen}
         onFocusCapture={e=>{if(!(e.target as HTMLElement).closest('.play-button,.island-toggle'))setIslandOpen(true);}}
         onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setIslandOpen(false);}}
@@ -1007,7 +994,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
       {inspect&&<CollectibleViewer product={inspect.product} color={inspect.color} onClose={()=>setInspect(null)}/>}
       {wardrobe&&resident.lookReady&&<ResidentWardrobe key={r.user?.id??'guest'} look={resident.look} onClose={()=>setWardrobe(false)} onSave={look=>{
         const saved=resident.saveLook(look);setWardrobe(false);
-        r.setNotice(saved?'Новый образ сохранён':'Образ применён на эту сессию. Браузер не разрешил сохранить его на устройстве.');
+        r.setNotice(saved ? 'Образ обновлён' : 'Не удалось сохранить образ. Попробуй снова.');
       }}/>}
     </div>
   );

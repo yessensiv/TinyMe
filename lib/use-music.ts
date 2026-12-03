@@ -3,6 +3,7 @@ import { browserId } from '@/lib/browser-id';
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MusicState,
+  Playlist,
   Track,
   initialMusic,
   loadMusic,
@@ -20,7 +21,9 @@ import {MusicSpectrum} from './music-spectrum';
 import {SPECTRUM_BANDS} from '@/domain/live-details';
 import {readStudio,studioKey} from '@/domain/studio';
 import {workshopCatalogEvent} from '@/domain/workshop-catalog';
-import { loadWorkshopTracks, mergeWorkshopMusic, workshopMusicEvent } from './workshop-music';
+import { loadWorkshopPlaylists, loadWorkshopTracks, mergeWorkshopMusic, workshopMusicEvent } from './workshop-music';
+import { communityCloud } from './community-client';
+import { loadPlayerSave, savePlayerState, type PlayerSave } from './player-saves';
 import {
   musicRequest,
   mergeCloudMusic,
@@ -28,6 +31,44 @@ import {
   type CloudSnapshot,
   type CloudLibrary,
 } from "./music-cloud";
+
+type MusicSave = Pick<MusicState, 'stats' | 'currentId' | 'selectedPlaylist' | 'volume' | 'repeat' | 'shuffle'>;
+
+function musicSave({ stats, currentId, selectedPlaylist, volume, repeat, shuffle }: MusicState): MusicSave {
+  return { stats, currentId, selectedPlaylist, volume, repeat, shuffle };
+}
+
+function mergeMusicStats(remote: MusicSave['stats'], previous: MusicSave['stats'], current: MusicSave['stats']) {
+  const key = (stat: MusicSave['stats'][number]) => JSON.stringify([stat.trackId, stat.day]);
+  const before = new Map(previous.map(stat => [key(stat), stat]));
+  const merged = new Map(remote.map(stat => [key(stat), stat]));
+  for (const stat of current) {
+    const id = key(stat);
+    const initial = before.get(id);
+    const stored = merged.get(id);
+    merged.set(id, { ...stat,
+      seconds: (stored?.seconds ?? 0) + Math.max(0, stat.seconds - (initial?.seconds ?? 0)),
+      plays: (stored?.plays ?? 0) + Math.max(0, stat.plays - (initial?.plays ?? 0)),
+      completed: (stored?.completed ?? 0) + Math.max(0, stat.completed - (initial?.completed ?? 0)),
+    });
+  }
+  return [...merged.values()];
+}
+
+function sharedPlaylist(id: string) {
+  return id.startsWith('workshop-playlist:');
+}
+
+function personalPlaylists({ tracks, playlists }: MusicState): Playlist[] {
+  const sharedTracks = new Set(tracks.filter(track => track.workshop).map(track => track.id));
+  return playlists.filter(playlist => playlist.id !== 'all' && !sharedPlaylist(playlist.id))
+    .map(playlist => ({ ...playlist, trackIds: playlist.trackIds.filter(id => !sharedTracks.has(id)) }));
+}
+
+async function workshopMusic() {
+  return Promise.all([loadWorkshopTracks(), communityCloud ? loadWorkshopPlaylists() : readStudio(localStorage).playlists]);
+}
+
 export function useMusic(owner: string, notify: (s: string) => void) {
   const [music, setMusic] = useState<MusicState>(initialMusic);
   const [loaded, setLoaded] = useState(false);
@@ -37,6 +78,7 @@ export function useMusic(owner: string, notify: (s: string) => void) {
   const [saving, setSaving] = useState(false);
   const mutation = useRef(false);
   const revision = useRef(0);
+  const savedMusic = useRef<PlayerSave<MusicSave> | null>(null);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
   const cloud = owner !== "guest";
@@ -75,23 +117,39 @@ export function useMusic(owner: string, notify: (s: string) => void) {
     setLoadedOwner("");
     setLoadError(false);
     setMusic(initialMusic());
-    loadMusic(owner)
-      .then(async (local) => {
-        const s = local ?? initialMusic();
-        if (!cloud) return s;
-        const remote = await musicRequest<CloudSnapshot>({ action: "load" });
-        if (!cancelled) revision.current = remote.library.revision;
-        return mergeCloudMusic(s, remote);
-      })
-      .then(async (s) => mergeWorkshopMusic(s, await loadWorkshopTracks(),readStudio(localStorage).playlists))
-      .then((s) => {
-        if (!cancelled) {
-          setMusic(s);
-          setLoadedOwner(owner);
-          setLoaded(true);
+    if (communityCloud && !cloud) return;
+
+    async function load() {
+      const workshop = workshopMusic();
+      const personal = cloud ? Promise.all([
+        musicRequest<CloudSnapshot>({ action: "load" }),
+        loadPlayerSave<MusicSave>(owner, 'music'),
+      ]) : null;
+      const [base, [tracks, playlists]] = await Promise.all([
+        personal ?? loadMusic(owner), workshop,
+      ]);
+      if (cancelled) return;
+      let next: MusicState;
+      if (Array.isArray(base)) {
+        const [remote, saved] = base;
+        revision.current = remote.library.revision;
+        next = mergeWorkshopMusic(mergeCloudMusic(initialMusic(), remote), tracks, playlists);
+        if (saved) {
+          const { currentId, selectedPlaylist, ...preferences } = saved.value;
+          Object.assign(next, preferences);
+          if (next.tracks.some(track => track.id === currentId)) next.currentId = currentId;
+          if (next.playlists.some(playlist => playlist.id === selectedPlaylist)) next.selectedPlaylist = selectedPlaylist;
         }
-      })
-      .catch(() => {
+        savedMusic.current = { revision: saved?.revision ?? 0, value: musicSave(next) };
+      } else {
+        next = mergeWorkshopMusic(base ?? initialMusic(), tracks, playlists);
+      }
+      setMusic(next);
+      setLoadedOwner(owner);
+      setLoaded(true);
+    }
+
+    void load().catch(() => {
         if (cancelled) return;
         setLoadError(true);
         notifyRef.current("Не удалось открыть музыкальную коллекцию");
@@ -104,8 +162,8 @@ export function useMusic(owner: string, notify: (s: string) => void) {
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    const refresh = () => { void loadWorkshopTracks().then(tracks => {
-      if (!cancelled) setMusic(s => mergeWorkshopMusic(s, tracks,readStudio(localStorage).playlists));
+    const refresh = () => { void workshopMusic().then(([tracks, playlists]) => {
+      if (!cancelled) setMusic(s => mergeWorkshopMusic(s, tracks, playlists));
     }).catch(() => notifyRef.current('Не удалось обновить музыку мастерской')); };
     const storage = (e: StorageEvent) => { if (e.key === workshopMusicEvent || e.key===studioKey) refresh(); };
     window.addEventListener(workshopCatalogEvent,refresh);
@@ -115,18 +173,59 @@ export function useMusic(owner: string, notify: (s: string) => void) {
     return () => { cancelled = true; window.removeEventListener(workshopCatalogEvent,refresh);window.removeEventListener(workshopMusicEvent, refresh); window.removeEventListener('focus', refresh); window.removeEventListener('storage', storage); };
   }, [ready, owner]);
   useEffect(() => {
-    if (ready)
+    if (ready && !communityCloud && !cloud)
       void saveMusic(owner, music).catch(() =>
         notifyRef.current("Не удалось сохранить музыку на устройстве"),
       );
-  }, [music, ready, owner]);
+  }, [music, ready, owner, cloud]);
+  useEffect(() => {
+    if (!ready || !cloud) return;
+    let active = true;
+    let busy = false;
+    let reportedError = false;
+    async function flush() {
+      const baseline = savedMusic.current;
+      if (!active || busy || !baseline || ownerRef.current !== owner) return;
+      const next = musicSave(state.current);
+      if (JSON.stringify(next) === JSON.stringify(baseline.value)) return;
+      busy = true;
+      try {
+        const revision = await savePlayerState('music', baseline.revision, next);
+        if (active && ownerRef.current === owner) savedMusic.current = { revision, value: next };
+        reportedError = false;
+      } catch (error) {
+        if (!active || ownerRef.current !== owner) return;
+        if (error instanceof Error && error.message === 'PLAYER_SAVE_CONFLICT') {
+          const remote = await loadPlayerSave<MusicSave>(owner, 'music').catch(() => null);
+          if (active && ownerRef.current === owner && remote) {
+            savedMusic.current = remote;
+            setMusic(current => {
+              const stats = mergeMusicStats(remote.value.stats, baseline.value.stats, current.stats);
+              return { ...current, stats };
+            });
+            return;
+          }
+        }
+        if (!reportedError) notifyRef.current('Не удалось сохранить музыку в Supabase. Повторим синхронизацию.');
+        reportedError = true;
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = window.setInterval(() => void flush(), 2500);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', flush);
+      active = false;
+    };
+  }, [ready, owner, cloud]);
   const updateMusic = (update: React.SetStateAction<MusicState>) => {
     if (!ready || mutation.current) return;
     const proposed =
       typeof update === "function" ? update(state.current) : update;
     const changed =
-      JSON.stringify([proposed.playlists, proposed.selectedPlaylist]) !==
-      JSON.stringify([state.current.playlists, state.current.selectedPlaylist]);
+      JSON.stringify(personalPlaylists(proposed)) !== JSON.stringify(personalPlaylists(state.current));
     if (!cloud || !changed) {
       setMusic(proposed);
       return;
@@ -136,16 +235,16 @@ export function useMusic(owner: string, notify: (s: string) => void) {
     void musicRequest<{ library: CloudLibrary }>({
       action: "save",
       revision: revision.current,
-      playlists: proposed.playlists.filter((p) => p.id !== "all"),
-      selected: proposed.selectedPlaylist,
+      playlists: personalPlaylists(proposed),
+      selected: sharedPlaylist(proposed.selectedPlaylist) ? 'all' : proposed.selectedPlaylist,
     })
       .then((result) => {
         if (ownerRef.current !== owner) return;
         revision.current = result.library.revision;
         setMusic((s) => ({
           ...s,
-          playlists: [s.playlists[0], ...result.library.playlists],
-          selectedPlaylist: result.library.selected_playlist,
+          playlists: [s.playlists[0], ...result.library.playlists, ...s.playlists.filter(p => sharedPlaylist(p.id))],
+          selectedPlaylist: sharedPlaylist(proposed.selectedPlaylist) ? proposed.selectedPlaylist : result.library.selected_playlist,
         }));
       })
       .catch((e) => {
@@ -394,8 +493,9 @@ export function useMusic(owner: string, notify: (s: string) => void) {
     const duplicates: string[] = [];
     const errors: string[] = [];
     let added = 0;
-    let total = state.current.tracks.reduce((n, t) => n + t.size, 0);
-    let count = state.current.tracks.filter((t) => !t.builtin).length;
+    const ownTracks = state.current.tracks.filter((t) => !t.builtin && !t.workshop);
+    let total = ownTracks.reduce((n, t) => n + t.size, 0);
+    let count = ownTracks.length;
     for (const file of Array.from(files)) {
       try {
         if (!/\.(mp3|wav)$/i.test(file.name) || file.size > 50 * 1024 * 1024)
@@ -453,16 +553,16 @@ export function useMusic(owner: string, notify: (s: string) => void) {
     }
     let inPlaylist = !cloud && destination !== "all";
     let playlistFailed = false;
-    if (added && cloud && destination !== "all" && ownerRef.current === owner) {
+    if (added && cloud && destination !== "all" && !sharedPlaylist(destination) && ownerRef.current === owner) {
       try {
         const proposed = addUploadedTracks(state.current, uploadedTracks, destination);
         const result = await musicRequest<{ library: CloudLibrary }>({ action: "save",
-          revision: revision.current, playlists: proposed.playlists.filter(p => p.id !== "all"), selected: destination });
+          revision: revision.current, playlists: personalPlaylists(proposed), selected: destination });
         if (ownerRef.current === owner) {
           revision.current = result.library.revision;
           setMusic(s => {
             const latest = addUploadedTracks(s, uploadedTracks);
-            return { ...latest, playlists: [latest.playlists[0], ...result.library.playlists],
+            return { ...latest, playlists: [latest.playlists[0], ...result.library.playlists, ...latest.playlists.filter(p => sharedPlaylist(p.id))],
               selectedPlaylist: result.library.selected_playlist };
           });
           inPlaylist = true;
@@ -504,7 +604,16 @@ export function useMusic(owner: string, notify: (s: string) => void) {
         });
         if (ownerRef.current !== owner) return;
         revision.current = snapshot.library.revision;
-        setMusic((s) => mergeCloudMusic(s, snapshot));
+        setMusic(s => {
+          const next = mergeCloudMusic(s, snapshot);
+          const sharedTracks = s.tracks.filter(track => track.workshop);
+          next.tracks.push(...sharedTracks);
+          next.playlists[0].trackIds.push(...sharedTracks.map(track => track.id));
+          next.playlists.push(...s.playlists.filter(p => sharedPlaylist(p.id)));
+          if (s.currentId !== id && next.tracks.some(track => track.id === s.currentId)) next.currentId = s.currentId;
+          if (next.playlists.some(playlist => playlist.id === s.selectedPlaylist)) next.selectedPlaylist = s.selectedPlaylist;
+          return next;
+        });
         return;
       }
       await deleteAudio(owner, id);

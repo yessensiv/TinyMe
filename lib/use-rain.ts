@@ -1,36 +1,47 @@
-"use client";
-import { useEffect, useRef, useState } from 'react';
+'use client';
+
 import { rainVolume } from '@/domain/rain';
 import { snowIntensity as normalizeSnow } from '@/domain/snow';
+import { communityCloud } from './community-client';
+import { useSavedPreference } from './player-preferences';
+import { useAtmosphereSound } from './use-atmosphere-sound';
 import { RainSound } from './rain-sound';
-export function useRain(){
- const [enabled,setEnabled]=useState(false),[sound,setSound]=useState(false),[volume,setVolume]=useState(.35),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [snowIntensity,setSnowIntensity]=useState(50);
- const engine=useRef<RainSound|null>(null),lock=useRef(false),live=useRef(true),level=useRef(volume);
- useEffect(()=>{
-  live.current=true;
-  try{const saved=JSON.parse(localStorage.getItem('myroom:rain')??'{}');setEnabled(saved.enabled===true);setSnowIntensity(normalizeSnow(saved.snowIntensity));setVolume(rainVolume(saved.volume));level.current=rainVolume(saved.volume);}catch{}
-  return()=>{live.current=false;engine.current?.dispose();engine.current=null;};
- },[]);
- const save=(rain:boolean,value:number,snow=snowIntensity)=>{try{localStorage.setItem('myroom:rain',JSON.stringify({enabled:rain,volume:value,snowIntensity:snow}));}catch{}};
- const configure=(settings:{enabled:boolean;volume:number;snowIntensity:number})=>{
-  const nextVolume=rainVolume(settings.volume),nextSnow=normalizeSnow(settings.snowIntensity);
-  setEnabled(settings.enabled);setVolume(nextVolume);setSnowIntensity(nextSnow);level.current=nextVolume;
-  engine.current?.setVolume(nextVolume);save(settings.enabled,nextVolume,nextSnow);
- };
- const toggle=()=>{setEnabled(!enabled);save(!enabled,volume);};
- const changeVolume=(value:number)=>{const next=rainVolume(value);level.current=next;setVolume(next);if(sound)engine.current?.setVolume(next);save(enabled,next);};
- const changeSnowIntensity=(value:number)=>{const next=normalizeSnow(value);setSnowIntensity(next);save(enabled,volume,next);};
- const setSoundEnabled=async(on:boolean):Promise<boolean>=>{
-  if(lock.current)return false;
-  setError('');
-  if(!on){engine.current?.stop();setSound(false);return true;}
-  if(sound)return true;
-  lock.current=true;setBusy(true);
-  try{const active=engine.current??=new RainSound();await active.start(level.current);if(live.current&&engine.current===active){active.setVolume(level.current);setSound(true);return true;}return false;}
-  catch{engine.current?.dispose();engine.current=null;if(live.current){setSound(false);setError('Не удалось включить дождь. Попробуйте ещё раз.');}return false;}
-  finally{lock.current=false;if(live.current)setBusy(false);}
- };
- const toggleSound=()=>setSoundEnabled(!sound);
- return {configure,snowIntensity,changeSnowIntensity,enabled,sound,volume,busy,error,toggle,toggleSound,setSoundEnabled,changeVolume};
+
+type RainPreferences = { enabled: boolean; sound: boolean; volume: number; snowIntensity: number };
+function rainOf(value: unknown): RainPreferences {
+  const saved = value as Partial<RainPreferences> | null | undefined;
+  return {
+    enabled: saved?.enabled === true,
+    sound: saved?.sound === true,
+    volume: rainVolume(saved?.volume),
+    snowIntensity: normalizeSnow(saved?.snowIntensity),
+  };
+}
+const rainSound = () => new RainSound();
+
+export function useRain() {
+  const { value, ready, set } = useSavedPreference('rain', 'myroom:rain', rainOf);
+  const { enabled, volume, snowIntensity } = value;
+  const audio = useAtmosphereSound(rainSound, volume, communityCloud ? value.sound : undefined,
+    'Не удалось включить дождь. Попробуй ещё раз.');
+  const configure = (settings: Omit<RainPreferences, 'sound'>) => {
+    const next = rainOf(settings);
+    audio.setLevel(next.volume);
+    set(previous => ({ ...next, sound: previous.sound }));
+  };
+  const changeVolume = (value: number) => {
+    const next = rainVolume(value);
+    audio.setLevel(next);
+    set(previous => ({ ...previous, volume: next }));
+  };
+  const changeSnowIntensity = (value: number) => set(previous => ({ ...previous, snowIntensity: normalizeSnow(value) }));
+  const toggle = () => set(previous => ({ ...previous, enabled: !previous.enabled }));
+  const setSoundEnabled = (sound: boolean) => {
+    if (!ready) return Promise.resolve(false);
+    if (communityCloud) set(previous => ({ ...previous, sound }));
+    return audio.play(sound);
+  };
+  const toggleSound = () => setSoundEnabled(!audio.sound);
+  return { configure, enabled, volume, snowIntensity, ready, sound: audio.sound, busy: audio.busy,
+    error: audio.error, toggle, toggleSound, setSoundEnabled, changeVolume, changeSnowIntensity };
 }

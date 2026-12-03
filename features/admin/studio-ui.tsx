@@ -7,11 +7,13 @@ export function Drawer({
   title,
   close,
   children,
+  className,
 }: {
   modal?: boolean;
   title: string;
   close: () => void;
   children: ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null),
     heading = useId();
@@ -24,7 +26,7 @@ export function Drawer({
     <dialog
       aria-labelledby={heading}
       ref={ref}
-      className={modal ? css.confirmModal : css.drawer}
+      className={[modal ? css.confirmModal : css.drawer, className].filter(Boolean).join(' ')}
       onCancel={(e) => {
         e.preventDefault();
         close();

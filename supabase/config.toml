@@ -54,3 +54,6 @@ policy = "per_worker"
 
 [functions.music-library]
 verify_jwt = true
+
+[functions.studio-remove-user]
+verify_jwt = true

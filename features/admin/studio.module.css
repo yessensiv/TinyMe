@@ -474,7 +474,7 @@
   text-align: left;
   border-bottom: 1px solid var(--line);
 }
-.table th {
+.table thead th {
   position: sticky;
   top: 0;
   background: var(--raised);
@@ -950,6 +950,125 @@
   background: var(--danger);
   color: var(--bg);
 }
+
+.permissionsDialog {
+  --permission-selected: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  --permission-edge: color-mix(in srgb, var(--accent) 41%, var(--panel));
+  width: min(660px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border-radius: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.permissionsDialog::backdrop { background: color-mix(in srgb, var(--bg) 79%, transparent); }
+.permissionsDialog > header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  padding: 17px 24px;
+  border-bottom: 1px solid var(--strong);
+  background: var(--panel);
+}
+.permissionsDialog > header h2 { margin: 0; font-size: 21px; letter-spacing: -.035em; }
+.permissionsDialog > header button { width: 44px; min-height: 44px; padding: 0; flex: none; }
+.permissionsDialog fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
+.permissionsDialog .permissionsBody { display: grid; gap: 20px; padding: 20px 24px; }
+.permissionsAccount {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--strong);
+  border-radius: 12px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--accent) 13%, var(--raised)), var(--raised) 80%);
+}
+.permissionsAccount > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 650 24px/1 var(--font-cormorant), Georgia, serif;
+}
+.permissionsAccount > div { display: grid; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
+.permissionsAccount strong { font-size: 15px; }
+.permissionsLabel { padding: 0; margin: 0 0 7px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.permissionMode, .permissionGroups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.permissionRows { display: grid; gap: 5px; }
+.permissionsDialog :is(.permissionMode, .permissionRows) label {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 20px;
+  align-items: center;
+  padding: 8px 10px;
+  gap: 7px;
+  min-height: 46px;
+  border: 1px solid var(--strong);
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--ink);
+  line-height: 1.3;
+  cursor: pointer;
+}
+.permissionsDialog .permissionMode label { min-height: 53px; }
+.permissionsDialog label > svg { color: var(--muted); }
+.permissionsDialog label:hover { border-color: var(--permission-edge); }
+.permissionsDialog label:has(input:checked) { border-color: var(--permission-edge); background: var(--permission-selected); }
+.permissionsDialog label:has(input:disabled) { cursor: default; }
+.permissionsDialog label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.permissionsDialog label input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: inherit; }
+.permissionMark {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--strong);
+  border-radius: 5px;
+  color: transparent;
+}
+.permissionMode .permissionMark { border-radius: 50%; }
+.permissionsDialog input:checked ~ .permissionMark { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.permissionsShortcuts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.permissionsDialog .permissionsShortcuts button { min-height: 44px; font-size: 13px; }
+.permissionsFull {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--permission-edge);
+  border-radius: 10px;
+  background: var(--permission-selected);
+}
+.permissionsFull svg { flex: none; color: var(--ink); }
+.permissionsFull p, .permissionsBody [role='alert'] { margin: 0; line-height: 1.55; font-size: 14px; }
+.permissionsDialog footer {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 12px 24px;
+  border-top: 1px solid var(--strong);
+  background: var(--panel);
+}
+.permissionsDialog footer > p { margin: 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.permissionsDialog footer > div { display: flex; gap: 6px; margin-inline-start: auto; }
+.permissionsDialog footer button { min-height: 44px; }
+@media (max-width: 480px) {
+  .permissionsDialog { width: calc(100vw - 20px); max-height: calc(100dvh - 20px); border-radius: 14px; }
+  .permissionsDialog > header, .permissionsDialog .permissionsBody, .permissionsDialog footer { padding-inline: 14px; }
+  .permissionsDialog .permissionsBody { gap: 15px; padding-block: 15px; }
+  .permissionGroups { grid-template-columns: minmax(0, 1fr); }
+  .permissionsDialog .permissionMode label { grid-template-columns: 17px minmax(0, 1fr); padding-inline: 7px; }
+  .permissionMode .permissionMark { display: none; }
+  .permissionsDialog footer { gap: 7px; }
+}
+
 .more {
   margin-left: auto;
 }

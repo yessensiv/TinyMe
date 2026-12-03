@@ -21,15 +21,18 @@ import {
   Layers,
   Music2,
   Settings2,
+  UsersRound,
 } from 'lucide-react';
 import { useLocalAccount } from '@/lib/use-local-account';
-import { useStudio } from '@/lib/use-studio';
 import { communityCloud } from '@/lib/community-repository';
 import { saveActiveStudio } from '@/lib/studio-catalog';
+import { useStudioCatalog, useStudioWorkspaceAccess } from './studio-catalog-provider';
+import { canOpenStudioSection, fullStudioAccess } from '@/lib/use-studio-access';
 import { Groups, type Save } from './studio-groups';
 import { Items } from './studio-items';
 import { Music, useTracks } from './studio-music';
 import { Settings } from './studio-settings';
+import { StudioUsers } from './studio-users';
 import { Toast } from './studio-controls';
 import css from './studio.module.css';
 const pages = {
@@ -39,6 +42,7 @@ const pages = {
   collections: ['Коллекции', Layers],
   music: ['Музыка', Music2],
   settings: ['Настройки', Settings2],
+  users: ['Пользователи', UsersRound],
 } as const;
 function relativeTime(at: string) {
   const seconds = Math.round((new Date(at).getTime() - Date.now()) / 1000);
@@ -60,7 +64,7 @@ function dayLabel(at: string) {
 }
 export type Section = keyof typeof pages;
 export function StudioPage({ section }: { section: Section }) {
-  const { data, error } = useStudio(true),
+  const { data, error } = useStudioCatalog(),
     { account } = useLocalAccount(),
     { tracks } = useTracks(),
     [notice, setNotice] = useState(''),
@@ -70,6 +74,11 @@ export function StudioPage({ section }: { section: Section }) {
   const [compact, collapse] = useState(false);
   const [term, search] = useState('');
   const palette = useRef<HTMLDialogElement>(null);
+  const workspaceAccess = useStudioWorkspaceAccess();
+  const access = workspaceAccess ?? (account?.role === 'admin' ? fullStudioAccess : { full: false, sections: [] });
+  const allowed = (key: string) => canOpenStudioSection(access, key) && (key !== 'users' || communityCloud);
+  const visiblePages = Object.entries(pages).filter(([key]) => allowed(key));
+  const canEditItems = allowed('items');
   const descriptions = {
     overview: 'Состояние магазина и последние действия команды.',
     items: 'Вещи, цены и публикации магазина.',
@@ -77,6 +86,7 @@ export function StudioPage({ section }: { section: Section }) {
     collections: 'Состав и оформление тематических подборок.',
     music: 'Треки и плейлисты для комнаты.',
     settings: 'Экономика комнаты и настройки витрины.',
+    users: 'Управление доступом команды к Мастерской.',
   };
   function openPalette() {
     search('');
@@ -97,7 +107,7 @@ export function StudioPage({ section }: { section: Section }) {
           e.preventDefault();
           openPalette();
         }
-        if (e.key.toLowerCase() === 'n') {
+        if (e.key.toLowerCase() === 'n' && canEditItems) {
           e.preventDefault();
           router.push('/admin/items?new=1');
         }
@@ -106,10 +116,10 @@ export function StudioPage({ section }: { section: Section }) {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [section, router]);
+  }, [section, router, canEditItems]);
   const save: Save = async (label, change) => {
     try {
-      if (account?.role !== 'admin') throw Error('Нужен аккаунт администратора.');
+      if (!account || !allowed(section) || section === 'users' || section === 'overview') throw Error('Нет прав на изменение этого раздела.');
       await saveActiveStudio(account.name, label, change);
       setNotice(label);
       return true;
@@ -128,7 +138,7 @@ export function StudioPage({ section }: { section: Section }) {
           <Grip />
           <span>tiny me.</span>
         </Link>
-        {Object.entries(pages).map(([key, [label, Icon]]) => (
+        {visiblePages.map(([key, [label, Icon]]) => (
           <div key={key}>
             {(key === 'items' || key === 'settings') && (
               <div className={theme.group}>{key === 'items' ? 'Контент' : 'Система'}</div>
@@ -194,8 +204,12 @@ export function StudioPage({ section }: { section: Section }) {
             {communityCloud && data && !error && ['items', 'categories', 'collections'].includes(section) && (
               <p className={css.subtitle}>Общий каталог Supabase</p>
             )}
-            {error && <p role="alert">{error}</p>}
-            {!data ? (
+            {!allowed(section) ? (
+              <div className={css.box}><p role="alert">У твоего аккаунта нет доступа к этому разделу.</p><Link href="/admin">В обзор Мастерской</Link></div>
+            ) : section === 'users' && account ? <StudioUsers self={account.id} /> : (
+              <>
+              {error && <p role="alert">{error}</p>}
+              {!data ? (
               <div className={css.skeleton} role="status" aria-label="Открываем мастерскую">
                 <i />
                 <i />
@@ -217,7 +231,7 @@ export function StudioPage({ section }: { section: Section }) {
                         ['Категории', data.categories.length, 'categories'],
                         ['Коллекции', data.collections.length, 'collections'],
                         ['Треки', tracks.length, 'music'],
-                      ].map(([n, count, to]) => (
+                      ].filter(([, , to]) => allowed(String(to).split('?')[0])).map(([n, count, to]) => (
                         <Link className={css.stat} key={n} href={'/admin/' + to}>
                           <span className={css.metricLabel}>
                             {n === 'Вещи' ? (
@@ -270,7 +284,7 @@ export function StudioPage({ section }: { section: Section }) {
                             {list.length ? (
                               <>
                                 <b>{list.length}</b>
-                                <Link
+                                {allowed(index === 3 ? 'collections' : 'items') && <Link
                                   href={
                                     index === 3
                                       ? '/admin/collections?empty=1'
@@ -279,7 +293,7 @@ export function StudioPage({ section }: { section: Section }) {
                                   }
                                 >
                                   Исправить →
-                                </Link>
+                                </Link>}
                               </>
                             ) : (
                               <small>Всё в порядке</small>
@@ -336,6 +350,8 @@ export function StudioPage({ section }: { section: Section }) {
                 {section === 'music' && <Music data={data} save={save} />}
                 {section === 'settings' && <Settings data={data} save={save} />}
               </>
+              )}
+              </>
             )}
           </div>
         </section>
@@ -365,12 +381,12 @@ export function StudioPage({ section }: { section: Section }) {
           onChange={(e) => search(e.target.value)}
         />
         {[
-          ...Object.entries(pages).map(([k, [label]]) => [
+          ...visiblePages.map(([k, [label]]) => [
             label,
             k === 'overview' ? '/admin' : '/admin/' + k,
           ]),
-          ['Новая вещь', '/admin/items?new=1'],
-          ...(term.trim()
+          ...(canEditItems ? [['Новая вещь', '/admin/items?new=1']] : []),
+          ...(canEditItems && term.trim()
             ? (data?.items || []).map((i) => [i.name, '/admin/items?item=' + encodeURIComponent(i.id)])
             : []),
         ]

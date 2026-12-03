@@ -23,6 +23,7 @@ import { accumulateSnow } from '@/domain/snow';
 import {SPECTRUM_BANDS,spectrumPeaks} from '@/domain/live-details';
 import type { Season } from '@/domain/season';
 type Props = {
+  active?: boolean;
   skillActivities?: SkillActivity[];
   skillRewards?: SkillReward[];
   onReward?: (id: string) => void;
@@ -146,7 +147,7 @@ export default function RoomCanvas(props: Props) {
         if (lastResidentStatus !== status) { lastResidentStatus = status; current.onResidentStatus(status); }
       };
       // Saving locks input, not the room clock. A press is not yet a drag.
-      const shouldAnimate=()=>canAnimate(latest.current.motionEnabled,document.hidden,inView,latest.current.editing || !!drag?.moved);
+      const shouldAnimate=()=>latest.current.active !== false && canAnimate(latest.current.motionEnabled,document.hidden,inView,latest.current.editing || !!drag?.moved);
       const animate=(now:number)=>{
         animationFrame=0;
         if(disposed || !shouldAnimate()) {lastFrame=0;nextFrame=0;return;}
@@ -193,6 +194,7 @@ export default function RoomCanvas(props: Props) {
       };
       const paint = () => {
         const current = latest.current;
+        if (current.active === false) return;
         syncResident();
         if(!shouldAnimate()) {light=current.daylight;accent=createLightTransition(current.accentLights);}
         const preview = drag?.moved ? drag.preview : current.draft;
@@ -212,7 +214,7 @@ export default function RoomCanvas(props: Props) {
         texture.source.update();
         app.render();
       };
-      const schedule = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paint(); }); };
+      const schedule = () => { if (latest.current.active !== false && !frame) frame = requestAnimationFrame(() => { frame = 0; paint(); }); };
       const release = (id: number) => { if (app.canvas.hasPointerCapture(id)) app.canvas.releasePointerCapture(id); };
       const cancel = () => {
         if (!drag || drag.saving) return;
@@ -378,6 +380,7 @@ export default function RoomCanvas(props: Props) {
         app.canvas.removeEventListener("lostpointercapture", cancel);
       };
       const resize = () => {
+        if (latest.current.active === false) return;
         const w = el.clientWidth,
           h = el.clientHeight;
         app.renderer.resize(w, h);
@@ -418,13 +421,14 @@ export default function RoomCanvas(props: Props) {
   }, []);
   useEffect(() => {
     if (ready) api.current?.resize();
-  }, [props.zoom, ready]);
+  }, [props.active, props.zoom, ready]);
   useEffect(() => {
     const a = api.current;
     if (!a || !ready) return;
     a.paint();
     a.syncMotion();
   }, [
+    props.active,
     props.demoSky,
     props.skillActivities,
     props.skillRewards,

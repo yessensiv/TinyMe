@@ -14,7 +14,7 @@ export function useAtmosphere(controls:Controls,onNotice:(message:string)=>void)
  const locked=useRef(false),live=useRef(true);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const {lighting,season,accentLights,rain,storm,wind}=controls;
- const ready=season.ready&&accentLights.ready;
+ const ready=lighting.ready&&season.ready&&accentLights.ready&&rain.ready&&storm.ready&&wind.ready;
  const busy=!!pending||rain.busy||storm.busy||wind.busy;
  const active=ready?matchingAtmosphere({lighting:lighting.mode,season:season.mode,lights:accentLights.value,rain,storm,wind}):null;
  const apply=async(id:AtmospherePreset['id'])=>{

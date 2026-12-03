@@ -5,6 +5,7 @@ import { defaultResidentLook, haircuts, outfits, lookPalettes, type ResidentLook
 import { createResident } from '@/domain/resident';
 import { drawResident } from '@/engine/resident-art';
 import type { RoomLight } from '@/engine/room-light';
+import { communityCloud } from '@/lib/community-client';
 import './resident-wardrobe.css';
 
 type Props = { look: ResidentLook; onSave: (look: ResidentLook) => void; onClose: () => void };
@@ -74,7 +75,7 @@ export default function ResidentWardrobe({ look, onSave, onClose }: Props) {
         <button type="button" className="wardrobe-reset" onClick={() => { setDraft({ ...defaultResidentLook }); setTurn(0); }}>Вернуть исходный образ</button>
       </div>
     </div>
-    <footer className="wardrobe-footer"><span>Образ сохраняется на этом устройстве</span><div>
+    <footer className="wardrobe-footer"><span>{communityCloud ? 'Образ сохраняется в аккаунте' : 'Образ сохраняется на этом устройстве'}</span><div>
       <button type="button" className="button secondary" onClick={onClose}>Отмена</button>
       <button type="button" className="button primary" onClick={() => onSave(draft)}><Check size={16} strokeWidth={1.75}/>Применить образ</button>
     </div></footer>

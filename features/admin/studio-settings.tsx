@@ -7,11 +7,12 @@ import type { Save } from './studio-groups';
 import { ConfirmDialog, FileDropzone } from './studio-ui';
 import { Select } from './studio-controls';
 import { DatePicker } from './studio-date';
+import { communityCloud } from '@/lib/community-client';
 import css from './studio.module.css';
 export function Settings({ data, save }: { data: Studio; save: Save }) {
   const [v, set] = useState<StoreSettings>(
     () =>
-      JSON.parse(sessionStorage.getItem('tinyme:settings-draft') ?? 'null') ??
+      (!communityCloud && JSON.parse(sessionStorage.getItem('tinyme:settings-draft') ?? 'null')) ||
       structuredClone(data.settings),
   );
   const [scope, target] = useState('all'),
@@ -20,7 +21,7 @@ export function Settings({ data, save }: { data: Studio; save: Save }) {
     [until, end] = useState('');
   useEffect(() => {
     if (JSON.stringify(v) === JSON.stringify(data.settings)) return;
-    sessionStorage.setItem('tinyme:settings-draft', JSON.stringify(v));
+    if (!communityCloud) sessionStorage.setItem('tinyme:settings-draft', JSON.stringify(v));
     const before = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', before);
     return () => window.removeEventListener('beforeunload', before);

@@ -4,6 +4,7 @@ import { Wind,CloudRain,Snowflake,Volume2,X,Zap,Headphones,Sparkles,Moon,Check,L
 import {atmospherePresets} from '@/domain/atmosphere';
 import type {useAtmosphere} from '@/lib/use-atmosphere';
 import {containTab} from '@/lib/focus-region';
+import {communityCloud} from '@/lib/community-client';
 import type { useWinterWind } from '@/lib/use-winter-wind';
 import type { useRain } from '@/lib/use-rain';
 import type { useStorm } from '@/lib/use-storm';
@@ -36,8 +37,8 @@ export default function RainPanel({rain,storm,wind,onClose,winter,atmosphere}:Pr
      </button>;
     })}
     {atmosphere.error&&<p className="error-text" role="alert">{atmosphere.error}</p>}
-    <p className="weather-footnote">Музыка продолжит играть. Настройки сохраняются, но после обновления страницы звук нужно включить нажатием на атмосферу.</p>
-   </section>:page==='weather'?<fieldset className="weather-fields" disabled={!!atmosphere.pending}>
+    <p className="weather-footnote">{communityCloud ? 'Атмосфера сохраняется в аккаунте. После загрузки страницы фоновый звук включится при первом клике или нажатии клавиши.' : 'После обновления страницы фоновые звуки можно снова включить во вкладке «Звуки».'}</p>
+   </section>:page==='weather'?<fieldset className="weather-fields" disabled={!atmosphere.ready||!!atmosphere.pending}>
     <div className="weather-setting">
      <button className="weather-switch" role="switch" aria-checked={rain.enabled} onClick={rain.toggle} aria-label={winter?'Снег за окном':'Дождь за окном'}>{winter?<Snowflake size={18}/>:<CloudRain size={18}/>}<span>{winter?'Снег за окном':'Дождь за окном'}</span><b>{rain.enabled?'Вкл':'Выкл'}</b></button>
      {winter&&<label className="rain-volume tabular-nums">Интенсивность снега <output>{rain.snowIntensity}%</output><input type="range" aria-label="Интенсивность снега" min="0" max="100" step="1" value={rain.snowIntensity} onChange={e=>rain.changeSnowIntensity(Number(e.target.value))}/></label>}
@@ -49,7 +50,7 @@ export default function RainPanel({rain,storm,wind,onClose,winter,atmosphere}:Pr
      {storm.enabled&&!storm.motionEnabled&&<p>Вспышки на паузе, пока анимация выключена.</p>}
     </div>
     <p className="weather-hint"><Volume2 size={14}/> Звуки включаются отдельно во вкладке «Звуки».</p>
-   </fieldset>:<fieldset className="weather-fields" disabled={!!atmosphere.pending}>
+   </fieldset>:<fieldset className="weather-fields" disabled={!atmosphere.ready||!!atmosphere.pending}>
     <p className="weather-intro">Смешивай фон с музыкой. Каждый звук можно включить отдельно.</p>
     {sounds.map(({name,volumeName,icon:Icon,control})=><div className="weather-setting" key={name}>
      <button className="weather-switch" role="switch" aria-checked={control.sound} disabled={control.busy} onClick={control.toggleSound} aria-label={name}><Icon size={18}/><span>{control.busy?'Включаем…':name}</span><b>{control.sound?'Вкл':'Выкл'}</b></button>
@@ -57,7 +58,7 @@ export default function RainPanel({rain,storm,wind,onClose,winter,atmosphere}:Pr
      {control===rain&&<p className="weather-hint">Настоящий дождь в стерео: капли, мягкий шелест и плавное звучание.</p>}
      {control.error&&<p role="alert" className="error-text">{control.error}</p>}
     </div>)}
-    <p className="weather-footnote">Громкость сохраняется. После обновления страницы звуки выключены. <a href="/audio/CREDITS.txt" target="_blank" rel="noreferrer">Авторы записей дождя и грома</a></p>
+    <p className="weather-footnote">{communityCloud ? 'Звуки и громкость сохраняются в аккаунте.' : 'Громкость сохраняется на этом устройстве.'} <a href="/audio/CREDITS.txt" target="_blank" rel="noreferrer">Авторы записей дождя и грома</a></p>
    </fieldset>}
    </div>
   </section>

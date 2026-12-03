@@ -35,10 +35,13 @@ const value=(r:Row,k:string)=>String(r[k]??'');
 export async function loadCloudCatalog() {
   return (await loadPublishedProducts()).map(product => ({ ...product, archived: false }));
 }
-export async function loadCloudCommunity():Promise<CommunityState> {
+export async function loadCloudCommunity(includeAccountData: boolean):Promise<CommunityState> {
   const client=communityClient;if(!client)throw Error('Для общей базы настройте Supabase URL и публичный ключ.');
   const tables=['community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites'];
   const [products,result] = await Promise.all([loadCloudCatalog(), Promise.all(tables.map(async table=>{
+    if (!includeAccountData && (table === 'shopping_cart' || table === 'product_favorites')) {
+      return { data: [], error: null };
+    }
     const rows:Row[]=[];
     for(let from=0;from<10000;from+=1000){
       const keys=table==='selection_products'?['selection_id','product_id']:table==='review_likes'?['review_id','user_id']:['shopping_cart','product_favorites'].includes(table)?['user_id','product_id']:table==='community_profiles'?['user_id']:['id'];

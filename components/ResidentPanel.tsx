@@ -35,7 +35,7 @@ export default function ResidentPanel(p: Props) {
       <FloatingPanelHandle label="Переместить окно жителя комнаты" handle={panel.handle} />
     </summary>
       <div className="resident-header-controls"><button className="button secondary" disabled={!p.styleReady} onClick={p.onStyle}><Shirt size={16} strokeWidth={1.75}/>Внешность</button>
-      <Select aria-label="Поведение жителя" value={p.mode} onValueChange={value => p.onMode(value as ResidentMode)}
+      <Select aria-label="Поведение жителя" disabled={!p.styleReady} value={p.mode} onValueChange={value => p.onMode(value as ResidentMode)}
         options={[{value:'auto',label:'Сам по себе'},{value:'direct',label:'Направлять'},
           {value:'paused',label:'Пауза'},{value:'hidden',label:'Скрыть'}]}/></div>
     {p.mode !== 'hidden' && <>

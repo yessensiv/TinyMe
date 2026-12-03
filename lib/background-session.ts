@@ -1,4 +1,6 @@
 export const backgroundGapMs = 90000;
+const cloudHeartbeatMs = 30_000;
+const rewardIntervalMs = 60_000;
 export type ActivitySnapshot = { activeMs: number; balance: number; balanceRevision: number; seq: number };
 type Action = "start" | "beat" | "pause" | "cancel";
 type Options = {
@@ -16,6 +18,7 @@ export class BackgroundSession {
   private running = false;
   private disposed = false;
   private previous = 0;
+  private confirmedActiveMs = 0;
   private session: string | null = null;
   private seq = 0;
   private pending: Promise<void> = Promise.resolve();
@@ -33,7 +36,14 @@ export class BackgroundSession {
   }
   tick() {
     if (!this.running || this.disposed) return this.pending;
-    if (this.options.cloud) return this.queued ? this.pending : this.enqueue("beat");
+    if (this.options.cloud) {
+      if (this.queued) return this.pending;
+      const elapsed = this.options.now() - this.previous;
+      const untilReward = rewardIntervalMs - this.confirmedActiveMs % rewardIntervalMs;
+      // Check at the next reward boundary or send a heartbeat before the session expires.
+      if (this.session && elapsed < Math.min(cloudHeartbeatMs, untilReward)) return this.pending;
+      return this.enqueue("beat");
+    }
     const now = this.options.now();
     const delta = Math.floor(now - this.previous);
     if (delta < 0 || delta > backgroundGapMs) {
@@ -60,7 +70,10 @@ export class BackgroundSession {
       const actual = action === "beat" && !this.session ? "start" : action;
       const id = this.session ?? this.options.id();
       try {
+        const sentAt = this.options.now();
         const data = await this.options.request(actual, id, actual === "start" ? 0 : this.seq + 1);
+        this.previous = sentAt;
+        this.confirmedActiveMs = data.activeMs;
         this.session = actual === "pause" || actual === "cancel" ? null : id;
         this.seq = data.seq;
         if (!this.disposed) this.options.snapshot(data);

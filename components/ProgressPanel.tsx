@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type F
 import { Archive, ArrowLeft, BookOpen, Check, Code2, Dumbbell, GitBranch, HardDrive, Languages, ListTodo, Music2, Palette, Pencil, Plus, Sprout, Trash2, TrendingUp, X } from 'lucide-react';
 import { behaviors, difficulties, levelProgress, rewardTemplates, skillColors, skillIcons, skillTemplates, skillXp, taskGoalIds, type Difficulty, type Goal, type Skill, type SkillDraft, type Task, type TaskDraft } from '@/domain/progress';
 import type { useProgress } from '@/lib/use-progress';
+import { communityCloud } from '@/lib/community-client';
 import { activityDescriptions, masteryNames, masteryOf, skillActivities, skillRewards } from '@/domain/skill-growth';
 import SkillRewards from './SkillRewards';
 import ProgressGoals from './ProgressGoals';
@@ -144,7 +145,7 @@ export default function ProgressPanel({ progress, onPractice, onCompleted, onGra
         return renderTask(root);
       })}</div>
     </>}
-    <p className="progress-local-note"><HardDrive size={16} /><span>Прогресс сохраняется в этом браузере. Опыт навыков и монеты комнаты учитываются отдельно.</span></p>
+    <p className="progress-local-note"><HardDrive size={16} aria-hidden="true" /><span>{communityCloud ? 'Прогресс сохраняется в аккаунте.' : 'Прогресс сохраняется в этом браузере.'} Опыт навыков и монеты комнаты учитываются отдельно.</span></p>
     {modal && <ProgressDialog title={modalTitle} close={close}>
       {error && <p className="progress-error" role="alert">{error}</p>}
       {modal.kind === 'skill' && <SkillForm skill={modal.skill} template={modal.template} busy={busy} close={close} save={async draft => { if (await command(modal.skill ? { kind: 'editSkill', id: modal.skill.id, draft } : { kind: 'addSkill', id: browserId(), draft })) showSuccess(modal.skill ? 'Навык обновлён.' : `Навык «${draft.name.trim()}» создан. Добавь первый шаг во вкладке «Задачи».`); }} />}

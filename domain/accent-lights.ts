@@ -13,9 +13,8 @@ export const defaultAccentLights: AccentLights = {
   garlandBrightness: 100, deskBrightness: 100,
 };
 export const accentLightsKey = 'myroom:accent-lights';
-export function parseAccentLights(raw: string | null): AccentLights {
-  try {
-    const value = raw ? JSON.parse(raw) : null;
+export function accentLightsOf(input: unknown): AccentLights {
+    const value = input && typeof input === 'object' ? input as Partial<AccentLights> : {};
     const result = { ...defaultAccentLights };
     for (const key of ['garland', 'desk', 'garlandInstalled'] as const)
       if (typeof value?.[key] === 'boolean') result[key] = value[key];
@@ -23,9 +22,12 @@ export function parseAccentLights(raw: string | null): AccentLights {
       if (typeof value?.[key] === 'string' && /^#[0-9a-f]{6}$/i.test(value[key])) result[key] = value[key];
     for (const key of ['garlandBrightness', 'deskBrightness'] as const)
       if (typeof value?.[key] === 'number' && Number.isFinite(value[key])) result[key] = Math.round(Math.max(0, Math.min(100, value[key])));
-    if (garlandModes.includes(value?.garlandMode)) result.garlandMode = value.garlandMode;
+    if (value.garlandMode && garlandModes.includes(value.garlandMode)) result.garlandMode = value.garlandMode;
     return result;
-  } catch { return { ...defaultAccentLights }; }
+}
+export function parseAccentLights(raw: string | null): AccentLights {
+  try { return accentLightsOf(raw ? JSON.parse(raw) : null); }
+  catch { return accentLightsOf(null); }
 }
 export function lightRgb(hex: string): string {
   return [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16)).join(',');

@@ -16,6 +16,7 @@ import {
   type WallSide,
 } from "@/domain/model";
 import { supabase, rpc, errorMessage } from "./supabase";
+import { communityCloud } from './community-client';
 import { BackgroundSession, type ActivitySnapshot } from "./background-session";
 import { furnishStudio } from '@/domain/studio-layout';
 import {readStudio,studioProducts} from '@/domain/studio';
@@ -34,6 +35,7 @@ export function useRoom() {
   const state = useRef(room);
   const rewardRef=useRef(1);
   useEffect(()=>{
+    if (communityCloud) return;
     function refresh(){try{rewardRef.current=readStudio(localStorage).settings.reward;}catch{rewardRef.current=1;}}
     refresh();window.addEventListener('tinyme:workshop-catalog',refresh);window.addEventListener('storage',refresh);
     return ()=>{window.removeEventListener('tinyme:workshop-catalog',refresh);window.removeEventListener('storage',refresh);};
@@ -45,8 +47,8 @@ export function useRoom() {
   const userRef = useRef<User | null>(user);
   const refresh = useCallback(async () => {
     const identity = userRef.current?.id;
-    const r = await rpc<RoomData>("bootstrap");
-    if (identity === userRef.current?.id) setRoom(r);
+    const r = await rpc<RoomData | null>("room_snapshot") ?? await rpc<RoomData>("bootstrap");
+    if (identity === userRef.current?.id) setRoom(current => r.revision < current.revision ? current : mergeRoom(current,r));
     return r;
   }, []);
   useEffect(() => {
@@ -62,10 +64,7 @@ export function useRoom() {
         const current = generation;
         setUser(u);
         userRef.current = u;
-        if (u) {
-          const profile = await rpc<{role: 'user'|'admin'}>('my_profile').catch(() => null);
-          if (live && current === generation) setRole(profile?.role ?? 'user');
-        }
+        if (u && live && current === generation) setRole(u.app_metadata.role === 'admin' ? 'admin' : 'user');
         return;
       }
       const current = ++generation;
@@ -80,13 +79,13 @@ export function useRoom() {
 
       try {
         if (u) {
-          const [data, profile] = await Promise.all([
-            rpc<RoomData>('bootstrap'), rpc<{role: 'user'|'admin'}>('my_profile'),
-          ]);
+          const data = await rpc<RoomData>('bootstrap');
           if (!isCurrent()) return;
           setRoom(data);
-          setRole(profile.role);
+          setRole(u.app_metadata.role === 'admin' ? 'admin' : 'user');
           setStatus("Сохранено на сервере");
+        } else if (communityCloud) {
+          setStatus('Войди, чтобы открыть сохранённую комнату');
         } else {
           const local = localStorage.getItem("myroom:guest:v1");
           if (local) {
@@ -126,7 +125,7 @@ export function useRoom() {
     };
   }, []);
   useEffect(() => {
-    if (!loaded || user) return;
+    if (!loaded || user || communityCloud) return;
     try {
       localStorage.setItem("myroom:guest:v1", JSON.stringify(room));
       setStatus("Сохранено на устройстве");
@@ -135,12 +134,18 @@ export function useRoom() {
     }
   }, [room, user, loaded]);
   useEffect(() => {
+    if (!user || !loaded) return;
+    const sync = () => { if (!mutation.current) void refresh().catch(() => {}); };
+    window.addEventListener('focus', sync);
+    return () => window.removeEventListener('focus', sync);
+  }, [user, loaded, refresh]);
+  useEffect(() => {
     if (!notice) return;
     const id = setTimeout(() => setNotice(""), 7000);
     return () => clearTimeout(id);
   }, [notice]);
   useEffect(() => {
-    if (!loaded || !ready) return;
+    if (!loaded || !ready || (communityCloud && !user)) return;
     let live = true, started = false, wanted = false;
     let releaseLock: (() => void) | undefined;
     let lockTask: Promise<void> | undefined;
@@ -248,7 +253,7 @@ export function useRoom() {
     };
   }, [loaded, ready, user?.id]);
   const command = async (kind: string, payload: Record<string, unknown>) => {
-    if (mutation.current || !loaded) return false;
+    if (mutation.current || !loaded || (communityCloud && !user)) return false;
     mutation.current = true;
     setBusy(true);
     setStatus("Сохраняется…");
@@ -256,11 +261,6 @@ export function useRoom() {
       if (user) {
         const op = browserId();
         const body = { ...payload, revision: state.current.revision };
-        const pending = { op, kind, body, userId: user.id };
-        localStorage.setItem(
-          "myroom:pending:" + user.id,
-          JSON.stringify(pending),
-        );
         let result: RoomData | undefined;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -283,7 +283,6 @@ export function useRoom() {
           const confirmed = result;
           setRoom((s) => mergeRoom(s, confirmed));
         }
-        localStorage.removeItem("myroom:pending:" + user.id);
         setStatus("Сохранено в облаке");
       } else {
         const purchaseCatalog = kind === 'purchase' ? await loadActiveStudio() : null;
@@ -370,7 +369,7 @@ export function useRoom() {
       const msg = (e as Error).message;
       setNotice(errorMessage(msg));
       setStatus("Изменение не сохранено");
-      if (user && msg === "ROOM_VERSION_CONFLICT")
+      if (user && /ROOM_VERSION_CONFLICT|fetch|network|timeout/i.test(msg))
         await refresh().catch(() => {});
       return false;
     } finally {
@@ -378,29 +377,6 @@ export function useRoom() {
       setBusy(false);
     }
   };
-  const recover = async () => {
-    if (!user) return;
-    const value = localStorage.getItem("myroom:pending:" + user.id);
-    if (!value) return;
-    try {
-      const p = JSON.parse(value);
-      if (p.userId !== user.id) return;
-      const result = await rpc<RoomData>("room_command", {
-        p_operation: p.op,
-        p_kind: p.kind,
-        p_payload: p.body,
-      });
-      if (userRef.current?.id !== user.id) return;
-      setRoom(result);
-      localStorage.removeItem("myroom:pending:" + user.id);
-      setStatus("Сохранено в облаке");
-    } catch (e) {
-      setNotice(errorMessage((e as Error).message));
-    }
-  };
-  useEffect(() => {
-    if (loaded && user) void recover();
-  }, [loaded, user?.id]); // same idempotency key recovers an uncertain response
   return {
     room,
     user,

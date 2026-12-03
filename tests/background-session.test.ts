@@ -80,3 +80,27 @@ test("failed cloud request does not invent time and can restart a fresh session"
   await session.start(); assert.equal(snapshots, 0);
   await session.tick(); assert.equal(snapshots, 1);
 });
+
+test("cloud batches heartbeats while confirming the next reward and the final interval", async () => {
+  let now = 0;
+  let previous = 0;
+  let activeMs = 45_000;
+  const calls: [string, number][] = [];
+  const session = new BackgroundSession({
+    cloud: true, now: () => now, id: () => "session",
+    request: async (action, _id, seq) => {
+      calls.push([action, now]);
+      if (action !== "start") activeMs += now - previous;
+      previous = now;
+      return { activeMs, balance: Math.floor(activeMs / 60_000), balanceRevision: seq, seq };
+    },
+    elapsed: () => assert.fail(), snapshot: () => {}, status: () => {},
+  });
+  await session.start();
+  for (now = 10_000; now <= 80_000; now += 10_000) await session.tick();
+  now = 85_000;
+  await session.pause();
+
+  assert.deepEqual(calls, [["start", 0], ["beat", 20_000], ["beat", 50_000], ["beat", 80_000], ["pause", 85_000]]);
+  assert.equal(activeMs, 130_000);
+});

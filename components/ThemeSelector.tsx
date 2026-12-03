@@ -1,43 +1,23 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { Moon, Sun } from "lucide-react";
-
-type Theme = "dark" | "light";
-const key = "tinyme:theme";
-const eventName = "tinyme:theme-change";
-function snapshot(): Theme {
-  return document.documentElement.dataset.theme === "light" ? "light" : "dark";
-}
-function subscribe(listener: () => void) {
-  const sync = (event: StorageEvent) => {
-    if (event.key !== key) return;
-    document.documentElement.dataset.theme = event.newValue === "light" ? "light" : "dark";
-    listener();
-  };
-  window.addEventListener(eventName, listener);
-  window.addEventListener("storage", sync);
-  return () => {
-    window.removeEventListener(eventName, listener);
-    window.removeEventListener("storage", sync);
-  };
-}
-function choose(theme: Theme) {
-  document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem(key, theme); } catch { /* Theme still works for this visit. */ }
-  window.dispatchEvent(new Event(eventName));
-}
+import { communityCloud } from "@/lib/community-client";
+import { themeOf, useSavedPreference } from "@/lib/player-preferences";
 
 export default function ThemeSelector() {
-  const theme = useSyncExternalStore(subscribe, snapshot, () => "dark" as const);
+  const { value: theme, ready, set } = useSavedPreference('theme', 'tinyme:theme', themeOf, true);
+  useEffect(() => {
+    if (!communityCloud && ready) document.documentElement.dataset.theme = theme;
+  }, [ready, theme]);
   return <section className="settings-card theme-settings">
     <Sun size={16} aria-hidden="true" />
     <h2>Оформление</h2>
-    <p>Выбери светлую или тёмную тему. Выбор сохраняется на этом устройстве.</p>
-    <fieldset className="theme-options">
+    <p>{communityCloud ? 'Тема сохраняется в твоём аккаунте.' : 'Тема сохраняется на этом устройстве.'}</p>
+    <fieldset className="theme-options" disabled={!ready}>
       <legend className="theme-legend">Цветовая тема</legend>
       {(["dark", "light"] as const).map(value => <label key={value} className="theme-option" data-selected={theme === value}>
-        <input type="radio" name="tinyme-theme" value={value} checked={theme === value} onChange={() => choose(value)} />
+        <input type="radio" name="tinyme-theme" value={value} checked={theme === value} onChange={() => set(() => value)} />
         {value === "dark" ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
         <span>{value === "dark" ? "Тёмная" : "Светлая"}</span>
       </label>)}

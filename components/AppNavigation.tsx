@@ -4,6 +4,7 @@ import styles from './room-shortcuts.module.css';
 import RoomDock from "./RoomDock";
 import { communityCloud } from '@/lib/community-repository';
 import { useLocalAccount } from '@/lib/use-local-account';
+import { canOpenStudioSection, useStudioAccess } from '@/lib/use-studio-access';
 import {
   Users,
   UserRound,
@@ -86,5 +87,6 @@ export default function AppNavigation({
 }
 export function AccountRoomDock({ isAdmin, ...props }: Omit<React.ComponentProps<typeof RoomDock>, 'showAdmin'> & { isAdmin?: boolean }) {
   const { account } = useLocalAccount();
-  return <RoomDock {...props} showAdmin={communityCloud ? account?.role === 'admin' : account?.role === 'admin' || isAdmin === true}/>;
+  const { access } = useStudioAccess(account);
+  return <RoomDock {...props} showAdmin={canOpenStudioSection(access, 'overview') || (!communityCloud && isAdmin === true)}/>;
 }

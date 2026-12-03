@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import type { RoomData } from '../domain/model';
+
+test('cloud game state belongs to each account and purchases use the published price', async () => {
+  const db = new PGlite();
+  const owner = randomUUID();
+  const other = randomUUID();
+  const session = randomUUID();
+  const otherSession = randomUUID();
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role;
+      create schema auth;
+      create table auth.users (id uuid primary key, email text, created_at timestamptz, updated_at timestamptz,
+        banned_until timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb);
+      create table auth.sessions (id uuid primary key, user_id uuid references auth.users on delete cascade, not_after timestamptz);
+      create function auth.jwt() returns jsonb language sql stable as $$ select current_setting('request.jwt.claims',true)::jsonb $$;
+      create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
+      grant usage on schema auth to authenticated;
+      create schema storage;
+      create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+      create table storage.objects (bucket_id text, name text);
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to authenticated;
+      grant select,insert on storage.objects to authenticated;
+    `);
+    for (const file of [
+      '001_core.sql', '002_wallet_ordering.sql', '20261023194515_furnished_studio.sql',
+      '20261024064821_room_appearance.sql', '20261024065247_furniture_color.sql', '20261024081200_quiet_evening_collection.sql',
+      '20261024082200_tabletop_placement.sql', '20261024084930_shelf_surfaces.sql', '20261024085957_gaming_collection.sql',
+      '20261024095742_background_sessions.sql', '202611300001_studio_collections.sql', '202612030001_shared_studio_catalog.sql',
+      '20261203045250_studio_access_roles.sql', '20261203052118_cloud_game_state.sql',
+      '20261203053815_player_preferences.sql', '20261203060000_studio_permissions_and_user_removal.sql',
+    ]) {
+      await db.exec(await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'));
+    }
+    await db.query("insert into auth.users(id,raw_app_meta_data) values ($1,'{\"role\":\"admin\"}'),($2,'{}')", [owner, other]);
+    await db.query('insert into auth.sessions(id,user_id) values ($1,$2),($3,$4)', [session, owner, otherSession, other]);
+    await db.exec(`
+      update studio_catalog_state set payload=jsonb_set(jsonb_set(payload,'{settings,startingCoins}','100'),'{settings,reward}','3');
+      update studio_catalog_state set payload=jsonb_set(payload,'{settings,discounts}',
+        '[{"target":"item:plant-monstera","percent":20,"startsAt":"","endsAt":""}]');
+    `);
+    const login = async (id: string) => {
+      await db.exec('reset role; set role authenticated');
+      await db.query("select set_config('request.jwt.claims',$1,false)", [
+        JSON.stringify({ sub:id, session_id: id === owner ? session : otherSession, user_metadata:{name:'Тест'} }),
+      ]);
+    };
+    const bootstrap = async () => (await db.query<{ data: RoomData }>('select bootstrap() as data')).rows[0].data;
+    const command = async (kind: string, payload: object, operation = randomUUID()) =>
+      (await db.query<{ data: RoomData }>('select room_command($1,$2,$3) as data', [operation,kind,JSON.stringify(payload)])).rows[0].data;
+    const preferencePatch = (id: string, changes: object) =>
+      db.query('select patch_player_preferences($1,$2)', [id, JSON.stringify(changes)]);
+
+    await login(owner);
+    const starter = await bootstrap();
+    assert.equal(starter.items.length, 10);
+    assert.equal(starter.balance, 100);
+    const catalogPrice = Number((await db.query<{ price: number }>(`
+      select (item->>'price')::integer as price from studio_catalog_state,
+        jsonb_array_elements(payload->'items') item where scope='storefront' and item->>'id'='plant-monstera'
+    `)).rows[0].price);
+    const price = Math.max(1, Math.round(catalogPrice * .8));
+    const purchase = { productId: 'plant-monstera', price };
+    const operation = randomUUID();
+    await assert.rejects(command('purchase', { ...purchase, price: 0 }), /PRICE_CHANGED/);
+    const purchased = await command('purchase', purchase, operation);
+    assert.equal(purchased.balance, 100 - price);
+    assert.equal(purchased.items.length, 11);
+    assert.deepEqual(await command('purchase', purchase, operation), purchased);
+    const item = purchased.items.find(value => value.x === null)!;
+    const placed = await command('place', { id: item.id, revision: purchased.revision, x: 5, y: 8, rotation: 0 });
+    assert.equal(placed.items.find(value => value.id === item.id)?.x, 5);
+    await assert.rejects(command('remove', { id: item.id, revision: purchased.revision }), /ROOM_VERSION_CONFLICT/);
+    assert.deepEqual(await bootstrap(), placed);
+
+    await db.query("select save_player_state('progress',0,$1)", [JSON.stringify({ habits: [{ name: 'Чтение' }] })]);
+    await db.query("select save_player_state('music',0,$1)", [JSON.stringify({ volume: .55 })]);
+    assert.equal((await db.query("select value from player_saves where section='preferences'")).rows.length, 0);
+    await preferencePatch(owner, { theme: 'light', lighting: 'night' });
+    await preferencePatch(owner, { rain: { enabled: true, sound: true }, residentLook: { hair: 'bob' } });
+    await assert.rejects(preferencePatch(owner, { balance: 20 }), /Invalid preferences/);
+    await assert.rejects(db.query("select save_player_state('progress',0,'{}')"), /PLAYER_SAVE_CONFLICT/);
+    await db.exec("insert into studio_activity_log(action) values ('Проверка')");
+    assert.deepEqual((await db.query('select actor,action from studio_activity_log order by id')).rows, [{ actor:'Тест', action:'Проверка' }]);
+    await db.exec("insert into studio_audio_tracks values ('workshop-track:visible','{\"id\":\"workshop-track:visible\"}','visible',true), ('workshop-track:draft','{\"id\":\"workshop-track:draft\"}','draft',false)");
+    await db.exec("insert into storage.objects values ('tinyme-studio-audio','visible'),('tinyme-studio-audio','draft')");
+
+    await login(other);
+    assert.equal((await db.query('select value from player_saves')).rows.length, 0);
+    await assert.rejects(preferencePatch(owner, { theme: 'dark' }), /Invalid account/);
+    await preferencePatch(other, { theme: 'dark', season: 'winter' });
+    assert.equal((await db.query('select action from studio_activity_log')).rows.length, 0);
+    assert.deepEqual((await db.query('select name from storage.objects')).rows, [{ name:'visible' }]);
+    const otherStarter = await bootstrap();
+    assert.equal(otherStarter.items.length, 10);
+    assert.equal(otherStarter.balance, 100);
+    await assert.rejects(command('remove', { id: item.id, revision: otherStarter.revision }), /NOT_FOUND/);
+    await login(owner);
+    assert.equal((await db.query('select value from player_saves')).rows.length, 3);
+    assert.deepEqual((await db.query("select value from player_saves where section='preferences'")).rows, [{
+      value: { theme: 'light', lighting: 'night', rain: { enabled: true, sound: true }, residentLook: { hair: 'bob' } },
+    }]);
+    assert.equal((await bootstrap()).balance, 100 - price);
+    await db.exec('reset role');
+    const activitySession = randomUUID();
+    await db.query("update accounts set session_id=$1,last_at=clock_timestamp()-interval '61 seconds' where user_id=$2", [activitySession,owner]);
+    await login(owner);
+    const reward = await db.query<{ result: {balance:number} }>("select activity($1,$2,'beat',1) as result", [randomUUID(),activitySession]);
+    assert.equal(reward.rows[0].result.balance, 103 - price);
+
+    const remove = (id: string) => db.query('select remove_studio_user($1)', [id]);
+    await assert.rejects(remove(owner), /Cannot delete your own account/);
+    await db.query("select set_studio_user_access($1,false,array['music','settings'])", [other]);
+    await login(other);
+    await db.exec("select assign_studio_audio_playlist(array['workshop-track:draft'],'test')");
+    const track = await db.query("select metadata->>'playlistId' as playlist from studio_audio_tracks where id='workshop-track:draft'");
+    assert.deepEqual(track.rows, [{ playlist: 'test' }]);
+    const latest = await db.query<{ revision: number; payload: Record<string, unknown> }>(
+      "select revision,payload from studio_catalog_state where scope='editor'",
+    );
+    const { revision, payload } = latest.rows[0];
+    const settings = { ...payload.settings as Record<string, unknown>, startingCoins: 75 };
+    await db.query('select save_studio_catalog($1,$2)', [revision, JSON.stringify({ ...payload, settings })]);
+    await assert.rejects(db.query('select save_studio_catalog($1,$2)', [
+      revision + 1, JSON.stringify({ ...payload, settings, categories: [] }),
+    ]), /Catalog section is read-only/);
+    await assert.rejects(remove(owner), /Full studio access required/);
+    await db.exec('reset role');
+    const privateFile = other + '/test-audio';
+    await db.query("insert into storage.objects values ('myroom-music',$1)", [privateFile]);
+    await login(owner);
+    const files = await db.query('select studio_user_removal_files($1) as names', [other]);
+    assert.deepEqual(files.rows, [{ names: [privateFile] }]);
+    await assert.rejects(remove(other), /Private audio still exists/);
+    await db.exec('reset role');
+    await db.query("delete from storage.objects where bucket_id='myroom-music' and name=$1", [privateFile]);
+    await login(owner);
+    await remove(other);
+    assert.equal((await db.query('select * from studio_users()')).rows.length, 1);
+    await login(other);
+    assert.deepEqual((await db.query('select value from player_saves')).rows, []);
+    await assert.rejects(db.query('select * from studio_users()'), /Full studio access required/);
+  } finally {
+    await db.close();
+  }
+});
