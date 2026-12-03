@@ -1,6 +1,6 @@
 import { catalog, type Product } from './model';
 
-export type ShopProduct = Product & { description: string; archived: boolean };
+export type ShopProduct = Product & { description: string; archived: boolean; collectionTitle?: string };
 export type PublicProfile = { id: string; name: string; bio: string; public: boolean };
 export type Review = { id: string; productId: string; userId: string; rating: number; text: string; createdAt: string };
 export type Comment = { id: string; reviewId: string; userId: string; text: string; createdAt: string };
@@ -95,9 +95,9 @@ export function ratingFor(state: Pick<CommunityState,'reviews'>, productId: stri
   const list=state.reviews.filter(r=>r.productId===productId);
   return {count:list.length,average:list.length?list.reduce((n,r)=>n+r.rating,0)/list.length:0};
 }
-export type ProductFilters = { query?: string; category?: string; min?: number; max?: number; minRating?: number; sort?: string };
+export type ProductFilters = { query?: string; category?: string; collection?: string; min?: number; max?: number; minRating?: number; sort?: string };
 export function filterProducts(state: CommunityState, filter: ProductFilters) {
   const needle=(filter.query??'').trim().toLocaleLowerCase('ru');
-  return state.products.filter(p=>!p.archived&&(!needle||`${p.name} ${p.description}`.toLocaleLowerCase('ru').includes(needle))&&(!filter.category||p.category===filter.category)&&p.price>=(filter.min??0)&&p.price<=(filter.max??Infinity)&&ratingFor(state,p.id).average>=(filter.minRating??0))
+  return state.products.filter(p=>!p.archived&&(!needle||`${p.name} ${p.description}`.toLocaleLowerCase('ru').includes(needle))&&(!filter.category||p.category===filter.category)&&(!filter.collection||p.collectionTitle===filter.collection)&&p.price>=(filter.min??0)&&p.price<=(filter.max??Infinity)&&ratingFor(state,p.id).average>=(filter.minRating??0))
     .sort((a,b)=>filter.sort==='price-asc'?a.price-b.price:filter.sort==='price-desc'?b.price-a.price:filter.sort==='rating'?ratingFor(state,b.id).average-ratingFor(state,a.id).average:a.name.localeCompare(b.name,'ru'));
 }

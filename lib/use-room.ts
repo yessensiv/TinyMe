@@ -19,6 +19,7 @@ import { supabase, rpc, errorMessage } from "./supabase";
 import { BackgroundSession, type ActivitySnapshot } from "./background-session";
 import { furnishStudio } from '@/domain/studio-layout';
 import {readStudio,studioProducts} from '@/domain/studio';
+import { loadActiveStudio } from '@/lib/studio-catalog';
 import { buyWorkshopProduct,roomProductSnapshot } from '@/domain/workshop-catalog';
 export function useRoom() {
   const [room, setRoom] = useState<RoomData>(initialRoom);
@@ -285,10 +286,11 @@ export function useRoom() {
         localStorage.removeItem("myroom:pending:" + user.id);
         setStatus("Сохранено в облаке");
       } else {
+        const purchaseCatalog = kind === 'purchase' ? await loadActiveStudio() : null;
         const s = state.current;
         let next = { ...s, revision: s.revision + 1, items: [...s.items] };
-        if (kind === "purchase") {
-          const p = studioProducts(readStudio(localStorage)).find((p) => p.id === payload.productId);
+        if (purchaseCatalog) {
+          const p = studioProducts(purchaseCatalog).find((p) => p.id === payload.productId);
           if (!p) throw Error('Вещь больше не доступна в магазине');
           if (p.id.startsWith('workshop:')) {
             next = buyWorkshopProduct(s, p, browserId());

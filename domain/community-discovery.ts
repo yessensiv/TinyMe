@@ -2,15 +2,17 @@ import type { CommunityState, ProductFilters, Selection, ShopProduct } from './c
 export type CatalogFilters = {
     query: string;
     category: string;
+    collection: string;
     max: string;
     minRating: number;
     sort: string;
 };
-export const emptyCatalogFilters: CatalogFilters = { query: '', category: '', max: '', minRating: 0, sort: 'name' };
+export const emptyCatalogFilters: CatalogFilters = { query: '', category: '', collection: '', max: '', minRating: 0, sort: 'name' };
 export function readCatalogFilters(params: URLSearchParams): CatalogFilters {
     const max = params.get('max') ?? '';
     return {
         query: (params.get('q') ?? '').slice(0, 200), category: (params.get('category') ?? '').slice(0, 60),
+        collection: (params.get('collection') ?? '').slice(0, 100),
         max: max !== '' && Number.isFinite(Number(max)) && Number(max) >= 0 ? String(Math.min(1000000, Number(max))) : '',
         minRating: [3, 4].includes(Number(params.get('rating'))) ? Number(params.get('rating')) : 0,
         sort: ['name', 'price-asc', 'price-desc', 'rating'].includes(params.get('sort') ?? '') ? params.get('sort')! : 'name',
@@ -22,6 +24,8 @@ export function catalogHref(filters: CatalogFilters) {
         params.set('q', filters.query);
     if (filters.category)
         params.set('category', filters.category);
+    if (filters.collection)
+        params.set('collection', filters.collection);
     if (filters.max !== '')
         params.set('max', filters.max);
     if (filters.minRating)

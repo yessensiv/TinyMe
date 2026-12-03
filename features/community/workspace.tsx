@@ -42,7 +42,7 @@ export function ProductGrid({ model, ids, returnTo }: {
             return <article key={p.id} className={ui.productCard}>
       <Link href={href} className={ui.productArt} style={{ backgroundColor: `${p.color}20` }}><span className={ui.badge}>{p.category}</span><FurniturePreview product={p}/></Link>
       <div className={ui.productCopy}><h2><Link href={href}>{p.name}</Link></h2><p className={ui.productRating}><Star size={14}/>{rating.count ? `${rating.average.toFixed(1)} · отзывов: ${rating.count}` : 'Ещё нет отзывов'}</p>
-        <div className={base.between}><small>{p.w} × {p.h} клетки</small><strong className={ui.price}>{p.price} ◈</strong></div>
+        <div className={base.between}><small>{p.w} × {p.h} клетки{p.collectionTitle && ` · ${p.collectionTitle}`}</small><strong className={ui.price}>{p.price} ◈</strong></div>
         <AddToSelection model={model} productId={p.id}/>
       </div>
     </article>;
@@ -55,17 +55,19 @@ export function Catalog({ model }: {
     const [advanced, setAdvanced] = useState(false);
     const products = filterProducts(model.state, productFilters(filters));
     const categories = [...new Set(model.state.products.filter(p => !p.archived).map(p => p.category))];
+    const collections = [...new Set(model.state.products.flatMap(p => !p.archived && p.collectionTitle ? [p.collectionTitle] : []))];
     function update(patch: Partial<CatalogFilters>) {
         window.history.replaceState(null, '', catalogHref({ ...filters, ...patch }));
         window.dispatchEvent(new Event(locationEvent));
     }
-    const active = Boolean(filters.query || filters.category || filters.max !== '' || filters.minRating || filters.sort !== 'name');
+    const active = Boolean(filters.query || filters.category || filters.collection || filters.max !== '' || filters.minRating || filters.sort !== 'name');
     return <><section className={ui.hero}><div><span className={base.eyebrow}>МАЛЕНЬКИЕ ДЕТАЛИ ТВОЕГО МИРА</span><h1>Каталог вещей<span>.</span></h1><p>Найди свою следующую любимую вещь и сохрани её в подборку.</p></div><span className={ui.heroCount}><Layers size={19}/>{model.state.products.filter(p => !p.archived).length} вещей</span></section>
     <section className={ui.catalogTools} aria-label="Поиск и фильтры каталога"><div className={ui.searchRow}>
       <label className={ui.search}><Search size={20}/><span className={base.srOnly}>Поиск товаров</span><input type="search" placeholder="Название или описание вещи…" value={filters.query} maxLength={200} onChange={e => update({ query: e.target.value })}/></label>
       <button className={base.quiet} type="button" aria-expanded={advanced} aria-controls="catalog-filters" onClick={() => setAdvanced(value => !value)}><SlidersHorizontal size={17}/>Фильтры{(filters.max !== '' || filters.minRating > 0) && <span className={ui.filterDot}/>}</button>
       <label className={ui.sortLabel}><span className={base.srOnly}>Сортировка</span><select value={filters.sort} onChange={e => update({ sort: e.target.value })}><option value="name">По названию</option><option value="price-asc">Сначала дешевле</option><option value="price-desc">Сначала дороже</option><option value="rating">По оценке</option></select></label>
     </div><div className={ui.chips} aria-label="Категории"><button type="button" aria-pressed={!filters.category} onClick={() => update({ category: '' })}>Все вещи</button>{categories.map(c => <button key={c} type="button" aria-pressed={filters.category === c} onClick={() => update({ category: c })}>{c}</button>)}</div>
+      {(collections.length > 0 || filters.collection) && <div className={ui.chips} aria-label="Коллекции"><button type="button" aria-pressed={!filters.collection} onClick={() => update({ collection: '' })}>Все коллекции</button>{collections.map(name => <button key={name} type="button" aria-pressed={filters.collection === name} onClick={() => update({ collection: name })}>{name}</button>)}</div>}
       {advanced && <div id="catalog-filters" className={ui.advanced}><label>Цена до, ◈<input type="number" min={0} max={1000000} placeholder="Без лимита" value={filters.max} onChange={e => update({ max: e.target.value })}/></label><label>Оценка<select value={filters.minRating} onChange={e => update({ minRating: Number(e.target.value) })}><option value={0}>Любая оценка</option><option value={4}>От 4 звёзд</option><option value={3}>От 3 звёзд</option></select></label></div>}
     </section><div className={ui.resultBar}><p role="status">Найдено вещей: <strong>{products.length}</strong>{filters.category && ` · ${filters.category}`}</p>{active && <button className={ui.textButton} type="button" onClick={() => update(emptyCatalogFilters)}>Сбросить фильтры</button>}</div>
     <ProductGrid model={model} ids={products.map(p => p.id)} returnTo={catalogHref(filters)}/>

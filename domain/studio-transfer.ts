@@ -1,4 +1,4 @@
-import { catalog } from './model';
+import { validProductId } from './model';
 import { validWorkshopImage } from './workshop';
 import type { Studio } from './studio';
 export type Transfer = Pick<Studio, 'version' | 'items' | 'categories' | 'collections'>;
@@ -58,7 +58,7 @@ export function importCatalog(raw: string, csv = false): Transfer {
       throw Error('Неверные параметры коллекции.');
   for (const i of data.items)
     if (
-      (!i.id.startsWith('workshop:') && !catalog.some((p) => p.id === i.id)) ||
+      !validProductId(i.id) ||
       !/^#[0-9a-f]{6}$/i.test(i.color) ||
       i.name.length > 100 ||
       typeof i.createdAt !== 'string' ||

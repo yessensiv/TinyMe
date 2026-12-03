@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useLocalAccount } from '@/lib/use-local-account';
 import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowUpRight, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, Trash2 } from 'lucide-react';
@@ -39,6 +40,7 @@ function Rating({state,id}:{state:CommunityState;id:string}){const r=ratingFor(s
 function ShareButton(){const [status,setStatus]=useState('');async function copy(){try{if(!navigator.clipboard)throw Error('UNAVAILABLE');await navigator.clipboard.writeText(window.location.href);setStatus('Ссылка скопирована');}catch{setStatus('Скопируйте адрес из строки браузера');}}return <><button type="button" className={styles.quiet} onClick={()=>void copy()}><Share2 size={16}/>Поделиться</button><span role="status">{status}</span></>;}
 
 export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}){
+  const { account } = useLocalAccount();
   const model=useCommunity();
   const router = useRouter();
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
     }
   }, [view, model.actor, router]);
   return <main className={`${styles.page} ${workspace.workspace}`}>
-    <header className={styles.header}><Link href="/room" className={styles.brand}>tiny me<span>.</span></Link><nav aria-label="Каталог и сообщество"><Link aria-current={view==='catalog'?'page':undefined} href="/catalog">Каталог</Link><Link aria-current={view==='community'?'page':undefined} href="/community">Сообщество</Link>{model.actor&&<Link aria-current={view==='profile' && id===model.actor.id?'page':undefined} href={path('/profiles',model.actor.id)}>Мой профиль</Link>}</nav><Link className={styles.roomLink} href="/room">В комнату <ArrowUpRight size={16}/></Link></header>
+    <header className={styles.header}><Link href="/room" className={styles.brand}>tiny me<span>.</span></Link><nav aria-label="Каталог и сообщество"><Link aria-current={view==='catalog'?'page':undefined} href="/catalog">Каталог</Link><Link aria-current={view==='community'?'page':undefined} href="/community">Сообщество</Link>{model.actor&&<Link aria-current={view==='profile' && id===model.actor.id?'page':undefined} href={path('/profiles',model.actor.id)}>Мой профиль</Link>}{account?.role === 'admin' && <Link href="/admin">Мастерская</Link>}</nav><Link className={styles.roomLink} href="/room">В комнату <ArrowUpRight size={16}/></Link></header>
     {!model.cloud&&<p className={styles.mode}><LockKeyhole size={14}/>Локальный режим · профили, отзывы и подборки доступны только в этом браузере.</p>}
     {model.error&&<div role="alert" className={styles.error}>{model.error}{!model.ready&&<button type="button" onClick={()=>void model.reload()}>Повторить загрузку</button>}</div>}
     {!model.ready?<p role="status" className={styles.loading}>Открываем каталог…</p>:<>
@@ -80,7 +82,7 @@ function ProductPage({model,id}:{model:Model;id:string}){
         <FurniturePreview product={p}/>
       </div>
       <div className={item.info}>
-        <span className={item.category}>{p.category}</span>
+        <span className={item.category}>{p.category}</span>{p.collectionTitle && <span className={item.category}>{p.collectionTitle}</span>}
         <h1>{p.name}</h1>
         <a className={item.ratingLink} href="#reviews"><Rating state={model.state} id={id}/></a>
         <p>{p.description}</p>

@@ -24,7 +24,8 @@ import {
 } from 'lucide-react';
 import { useLocalAccount } from '@/lib/use-local-account';
 import { useStudio } from '@/lib/use-studio';
-import { editStudio } from '@/domain/studio';
+import { communityCloud } from '@/lib/community-repository';
+import { saveActiveStudio } from '@/lib/studio-catalog';
 import { Groups, type Save } from './studio-groups';
 import { Items } from './studio-items';
 import { Music, useTracks } from './studio-music';
@@ -59,7 +60,7 @@ function dayLabel(at: string) {
 }
 export type Section = keyof typeof pages;
 export function StudioPage({ section }: { section: Section }) {
-  const { data, error } = useStudio(),
+  const { data, error } = useStudio(true),
     { account } = useLocalAccount(),
     { tracks } = useTracks(),
     [notice, setNotice] = useState(''),
@@ -109,7 +110,7 @@ export function StudioPage({ section }: { section: Section }) {
   const save: Save = async (label, change) => {
     try {
       if (account?.role !== 'admin') throw Error('Нужен аккаунт администратора.');
-      await editStudio(account.name, label, change);
+      await saveActiveStudio(account.name, label, change);
       setNotice(label);
       return true;
     } catch (e) {
@@ -190,6 +191,9 @@ export function StudioPage({ section }: { section: Section }) {
           <div className={css.content}>
             <h1>{pages[section][0]}</h1>
             <p className={css.subtitle}>{descriptions[section]}</p>
+            {communityCloud && data && !error && ['items', 'categories', 'collections'].includes(section) && (
+              <p className={css.subtitle}>Общий каталог Supabase</p>
+            )}
             {error && <p role="alert">{error}</p>}
             {!data ? (
               <div className={css.skeleton} role="status" aria-label="Открываем мастерскую">

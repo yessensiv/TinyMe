@@ -330,9 +330,12 @@ export function initialRoom(): RoomData {
     ],
   });
 }
+export function validProductId(id: string) {
+  return /^[A-Za-z0-9][A-Za-z0-9:_-]{0,149}$/.test(id);
+}
 export function productOf(item: Item) {
   const custom = item.workshopProduct;
-  if (custom && custom.id === item.productId && (custom.id.startsWith('workshop:') || catalog.some(p=>p.id===custom.id))
+  if (custom && custom.id === item.productId && validProductId(custom.id)
     && typeof custom.name === 'string' && custom.name.length <= 100 && typeof custom.category === 'string'
     && Number.isInteger(custom.w) && custom.w >= 1 && custom.w <= 12 && Number.isInteger(custom.h) && custom.h >= 1 && custom.h <= 8
     && Number.isInteger(custom.price) && custom.price >= 0 && custom.price <= 1000000

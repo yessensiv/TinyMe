@@ -1,15 +1,14 @@
-import { createClient } from '@supabase/supabase-js';
-import { applyCommunityAction, initialCommunity, type Actor, type CommunityAction, type CommunityState, type ShopProduct } from '@/domain/community';
-import {readStudio,studioProducts,studioKey} from '@/domain/studio';
+import { applyCommunityAction, initialCommunity, type Actor, type CommunityAction, type CommunityState } from '@/domain/community';
+import { communityClient, communityCloud } from './community-client';
+import { loadPublishedProducts, saveActiveStudio } from './studio-catalog';
+import { browserId } from './browser-id';
+import {groupBase,readStudio,studioProducts,studioKey} from '@/domain/studio';
 import { catalog } from '@/domain/model';
 import { readWorkshopProducts } from '@/domain/workshop-catalog';
 
 export const communityKey='tinyme:community:v1';
 export const communityEvent='tinyme:community-change';
-const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-export const communityCloud=process.env.NEXT_PUBLIC_COMMUNITY_MODE==='cloud';
-export const communityClient=communityCloud&&url&&key?createClient(url,key,{auth:{storageKey:'tinyme-community-auth'}}):null;
+export { communityClient, communityCloud };
 export function readLocalCommunity(storage: Pick<Storage,'getItem'>): CommunityState {
   const raw=storage.getItem(communityKey);
   const state:CommunityState=raw?JSON.parse(raw):initialCommunity();
@@ -33,10 +32,13 @@ export function writeLocalCommunity(storage: Pick<Storage,'getItem'|'setItem'>, 
 }
 type Row=Record<string,unknown>;
 const value=(r:Row,k:string)=>String(r[k]??'');
+export async function loadCloudCatalog() {
+  return (await loadPublishedProducts()).map(product => ({ ...product, archived: false }));
+}
 export async function loadCloudCommunity():Promise<CommunityState> {
   const client=communityClient;if(!client)throw Error('Для общей базы настройте Supabase URL и публичный ключ.');
-  const tables=['catalog_items','community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites'];
-  const result=await Promise.all(tables.map(async table=>{
+  const tables=['community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites'];
+  const [products,result] = await Promise.all([loadCloudCatalog(), Promise.all(tables.map(async table=>{
     const rows:Row[]=[];
     for(let from=0;from<10000;from+=1000){
       const keys=table==='selection_products'?['selection_id','product_id']:table==='review_likes'?['review_id','user_id']:['shopping_cart','product_favorites'].includes(table)?['user_id','product_id']:table==='community_profiles'?['user_id']:['id'];
@@ -46,12 +48,12 @@ export async function loadCloudCommunity():Promise<CommunityState> {
       rows.push(...result.data);if(result.data.length<1000)break;
     }
     return {data:rows,error:null};
-  }));
+  }))]);
   const failure=result.find(r=>r.error)?.error;if(failure)throw Error(`Не удалось открыть общую базу: ${failure.message}`);
   if(result.some(r=>(r.data?.length??0)>=10000))throw Error('Каталог превышает текущий лимит загрузки. Требуется постраничная загрузка.');
-  const [products,profiles,reviews,comments,likes,selections,entries,cart,favorites]=result.map(r=>(r.data??[]) as Row[]);
+  const [profiles,reviews,comments,likes,selections,entries,cart,favorites]=result.map(r=>(r.data??[]) as Row[]);
   return {version:1,
-    products:products.map(p=>({id:value(p,'id'),name:value(p,'name'),description:value(p,'description'),category:value(p,'category'),price:Number(p.price),w:Number(p.w),h:Number(p.h),surface:value(p,'surface'),kind:value(p,'kind'),color:value(p,'color'),image:p.image?value(p,'image'):undefined,archived:!!p.archived} as ShopProduct)),
+    products,
     profiles:profiles.map(p=>({id:value(p,'user_id'),name:value(p,'name'),bio:value(p,'bio'),public:!!p.is_public})),
     reviews:reviews.map(r=>({id:value(r,'id'),productId:value(r,'product_id'),userId:value(r,'user_id'),rating:Number(r.rating),text:value(r,'body'),createdAt:value(r,'created_at')})),
     comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),text:value(r,'body'),createdAt:value(r,'created_at')})),
@@ -66,8 +68,34 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
   const user_id=actor.id;
   let result;
   switch(action.type){
-    case 'product': {const p=action.product;result=await client.from('catalog_items').upsert({id:p.id,name:p.name,description:p.description,category:p.category,price:p.price,w:p.w,h:p.h,surface:p.surface,kind:p.kind,color:p.color,image:p.image??null,archived:p.archived}).select('id').single();break;}
-    case 'archive':result=await client.from('catalog_items').update({archived:true}).eq('id',action.productId).select('id').single();break;
+    case 'product':
+    case 'archive':
+      await saveActiveStudio(actor.name, 'Обновлена вещь в каталоге', studio => {
+        if (action.type === 'archive') {
+          const item = studio.items.find(entry => entry.id === action.productId);
+          if (!item) throw Error('Вещь больше не доступна.');
+          item.isArchived = true;
+          return;
+        }
+        const { category, collection, image, archived, ...product } = action.product;
+        let group = studio.categories.find(entry => entry.name === category);
+        if (!group) {
+          group = { ...groupBase(browserId(), category, studio.categories.length), icon: '◆', color: '#eeb592' };
+          studio.categories.push(group);
+        }
+        const previous = studio.items.find(entry => entry.id === product.id);
+        const item = {
+          tags: [], isNew: false, limited: false, recommended: false, createdAt: new Date().toISOString(),
+          order: studio.items.length, ...previous, ...product, categoryId: group.id,
+          collectionId: previous?.collectionId ?? collection ?? null,
+          images: image ? [image, ...(previous?.images.slice(1) ?? [])] : [],
+          isPublished: previous?.isPublished ?? !archived, isArchived: archived,
+        };
+        studio.items = previous
+          ? studio.items.map(entry => entry.id === item.id ? item : entry)
+          : [...studio.items, item];
+      });
+      return;
     case 'profile':result=await client.from('community_profiles').upsert({user_id,name:action.name.trim(),bio:action.bio.trim(),is_public:action.public}).select('user_id').single();break;
     case 'cart':result=action.quantity?await client.from('shopping_cart').upsert({user_id,product_id:action.productId,quantity:action.quantity}).select('product_id').single():await client.from('shopping_cart').delete().eq('user_id',user_id).eq('product_id',action.productId);break;
     case 'favorite':result=action.active?await client.from('product_favorites').upsert({user_id,product_id:action.productId},{ignoreDuplicates:true}):await client.from('product_favorites').delete().eq('user_id',user_id).eq('product_id',action.productId);break;

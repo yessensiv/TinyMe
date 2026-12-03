@@ -138,7 +138,7 @@ export function dated(start: string, end: string, today: string) {
   return (!start || start <= today) && (!end || end >= today);
 }
 export function studioProducts(s: Studio, publicOnly = true, now = new Date()) {
-  const today = now.toLocaleDateString('sv-SE');
+  const today = now.toISOString().slice(0, 10);
   return s.items.flatMap((i) => {
     const category = s.categories.find((c) => c.id === i.categoryId);
     const group = s.collections.find((c) => c.id === i.collectionId);

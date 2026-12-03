@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { applyCommunityAction, filterProducts, initialCommunity } from '../domain/community';
 import { catalogHref, productFilters, readCatalogFilters, selectionCopy, selectionTemplates } from '../domain/community-discovery';
 test('a catalog URL restores combined filters after a product visit and handles invalid shared parameters', () => {
-    const filters = { query: 'стол & уют', category: 'Мебель', max: '80', minRating: 4, sort: 'price-desc' };
+    const filters = { query: 'стол & уют', category: 'Мебель', collection: 'Тихий вечер', max: '80', minRating: 4, sort: 'price-desc' };
     const url = catalogHref(filters);
     assert.deepEqual(readCatalogFilters(new URL(url, 'http://localhost').searchParams), filters);
     const invalid = readCatalogFilters(new URLSearchParams('max=-4&rating=99&sort=anything'));
