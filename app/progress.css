@@ -186,3 +186,10 @@
 .resident-growth-panel>.button {margin:12px 16px;}
 @media(max-width:600px) {.immersive[data-view="room"] .resident-growth-panel {left:16px;bottom:210px;width:calc(100% - 32px);}.resident-growth-panel .resident-name {flex-basis:auto;}.resident-growth-panel .resident-heading {flex-wrap:nowrap;}}
 @container panel (min-width:640px) {.skill-rewards-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
+.progress-form .task-assistant-fields {display:grid;gap:12px;border-block:1px solid var(--border-control);padding-block:12px;}
+.task-assistant-fields > label {display:grid;gap:8px;}
+.task-assistant-fields .progress-difficulties {grid-template-columns:repeat(2,minmax(0,1fr));}
+.task-assistant-fields small {color:var(--color-secondary);}
+.task-assistant-result {padding:14px 16px;border-inline-start:3px solid var(--color-accent);background:var(--color-inset);border-radius:8px;overflow-wrap:anywhere;}
+.task-assistant-result p,.task-assistant-fields p {margin:6px 0;line-height:1.5;}
+.task-assistant-fields button {justify-self:start;white-space:normal;}

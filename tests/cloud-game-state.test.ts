@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import type { RoomData } from '../domain/model';
+import { initialProgress, parseProgress, progressCommand, skillTemplates } from '../domain/progress';
 
 test('cloud game state belongs to each account and purchases use the published price', async () => {
   const db = new PGlite();
@@ -83,7 +84,16 @@ test('cloud game state belongs to each account and purchases use the published p
     await assert.rejects(command('remove', { id: item.id, revision: purchased.revision }), /ROOM_VERSION_CONFLICT/);
     assert.deepEqual(await bootstrap(), placed);
 
-    await db.query("select save_player_state('progress',0,$1)", [JSON.stringify({ habits: [{ name: 'Чтение' }] })]);
+    const at = '2026-12-09T10:00:00Z';
+    const profile = progressCommand(initialProgress(), { kind: 'addSkill', id: 'learn', draft: skillTemplates[0] });
+    const planned = progressCommand(profile, { kind: 'addTask', id: 'step', at, draft: {
+      title: 'Разобрать цикл', skillId: 'learn', difficulty: 'easy', dueDate: '', description: '', criterion: 'Приведу пример', reviewMode: 'ai_text',
+    } });
+    await db.query("select save_player_state('progress',0,$1)", [JSON.stringify(planned)]);
+    const confirmed = progressCommand(planned, { kind: 'completeTask', id: 'step', minutes: null, at, reviewSummary: 'Ты привёл пример цикла.' });
+    await db.query("select save_player_state('progress',1,$1)", [JSON.stringify(confirmed)]);
+    const persisted = (await db.query<{ value: unknown }>("select value from player_saves where section='progress'")).rows[0].value;
+    assert.deepEqual(parseProgress(JSON.stringify(persisted)), confirmed);
     await db.query("select save_player_state('music',0,$1)", [JSON.stringify({ volume: .55 })]);
     assert.equal((await db.query("select value from player_saves where section='preferences'")).rows.length, 0);
     await preferencePatch(owner, { theme: 'light', lighting: 'night' });

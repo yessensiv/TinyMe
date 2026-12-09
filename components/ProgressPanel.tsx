@@ -8,6 +8,7 @@ import { communityCloud } from '@/lib/community-client';
 import { activityDescriptions, masteryNames, masteryOf, skillActivities, skillRewards } from '@/domain/skill-growth';
 import SkillRewards from './SkillRewards';
 import ProgressGoals from './ProgressGoals';
+import { TaskCheckFields, TaskReflection } from './TaskAssistant';
 
 const icons = { book: BookOpen, code: Code2, dumbbell: Dumbbell, languages: Languages, palette: Palette, music: Music2, sprout: Sprout };
 const iconNames = { book: 'Книга', code: 'Код', dumbbell: 'Спорт', languages: 'Языки', palette: 'Рисование', music: 'Музыка', sprout: 'Росток' };
@@ -53,7 +54,7 @@ function TaskForm({ task, parentTask, skills, goals, initialSkill, busy, save, c
   const [draft, setDraft] = useState<TaskDraft>(task ? { ...task, goalIds: taskGoalIds(task) } : { title: '', skillId: parentTask?.skillId??initialSkill, difficulty: 'medium', description: '', dueDate: '', goalIds: [], ...(parentTask?{parentTaskId:parentTask.id}:{}) });
   const completed = !!task && task.status !== 'planned';
   const selectedGoalIds = taskGoalIds(draft);
-  const availableGoals = goals.filter(goal => goal.skillId === draft.skillId && (!goal.completedAt || selectedGoalIds.includes(goal.id)));
+  const availableGoals = goals.filter(goal => (!goal.skillId || goal.skillId === draft.skillId) && (!goal.completedAt || selectedGoalIds.includes(goal.id)));
   return <form className="progress-form" onSubmit={e => { e.preventDefault(); void save(draft); }}>
     <label>Название задачи<input autoFocus required maxLength={160} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} placeholder="Какой маленький шаг сделаешь?" /></label>
     <label>Навык<select required disabled={completed||!!parentTask} value={draft.skillId} onChange={e => setDraft({ ...draft, skillId: e.target.value, goalId: undefined, goalIds: [] })}><option value="" disabled>Выбери навык</option>{skills.filter(s => !s.archived || s.id === task?.skillId||s.id===parentTask?.skillId).map(s => <option value={s.id} key={s.id}>{s.name}{s.archived ? ' (архив)' : ''}</option>)}</select></label>
@@ -62,15 +63,21 @@ function TaskForm({ task, parentTask, skills, goals, initialSkill, busy, save, c
     <fieldset disabled={completed}><legend>Сложность</legend><div className="progress-difficulties">{(Object.entries(difficulties) as [Difficulty, { label: string; xp: number }][]).map(([id, d]) => <label key={id}><input type="radio" name="difficulty" value={id} checked={draft.difficulty === id} onChange={() => setDraft({ ...draft, difficulty: id })} /><span>{d.label}<strong>{d.xp} XP</strong></span></label>)}</div></fieldset>
     <label>Описание <span className="progress-optional">необязательно</span><textarea rows={3} maxLength={2000} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></label>
     <label>Срок <span className="progress-optional">необязательно</span><input type="date" disabled={completed} value={draft.dueDate} onChange={e => setDraft({ ...draft, dueDate: e.target.value })} /></label>
+    {!completed && <TaskCheckFields key={draft.skillId + ':' + draft.title} draft={draft} skill={skills.find(s => s.id === draft.skillId)} change={fields => setDraft(current => ({ ...current, ...fields }))}/>}
     <p className="progress-hint">{completed ? 'Начисленный опыт, навык и дата выполнения сохранятся.' : `После подтверждения выполнения: +${difficulties[draft.difficulty].xp} XP выбранному навыку. За пропуск срока штрафов нет.`}</p>
     <div className="progress-actions"><button type="button" className="button secondary" disabled={busy} onClick={close}>Отмена</button><button className="button primary" disabled={busy || !draft.title.trim() || !draft.skillId}>{busy ? 'Сохраняем…' : task ? 'Сохранить' : 'Добавить задачу'}</button></div>
   </form>;
 }
 
-function CompleteForm({ task, skill, busy, save, close }: { task: Task; skill: Skill; busy: boolean; save: (minutes: number | null) => Promise<void>; close: () => void }) {
+function CompleteForm({ task, skill, busy, save, close }: { task: Task; skill: Skill; busy: boolean; save: (minutes: number | null, summary?: string) => Promise<void>; close: () => void }) {
   const [minutes, setMinutes] = useState('');
-  return <form className="progress-form" onSubmit={e => { e.preventDefault(); void save(minutes === '' ? null : Number(minutes)); }}>
+  const [reflect, setReflect] = useState(task.reviewMode === 'ai_text');
+  const [summary, setSummary] = useState<string>();
+  if (reflect) return <TaskReflection task={task} skill={skill} busy={busy} close={close} confirm={text => { setSummary(text); setReflect(false); }}/>;
+  return <form className="progress-form" onSubmit={e => { e.preventDefault(); void save(minutes === '' ? null : Number(minutes), summary); }}>
     <p className="progress-confirm-title">{task.title}</p>
+    {task.criterion && <p className="progress-hint">Критерий выполнения · {task.criterion}</p>}
+    {summary && <div className="task-assistant-result"><strong>Итог разбора</strong><p>{summary}</p></div>}
     <div className="progress-completion-preview" style={styleFor(skill.color)}><Check size={24} /><div><strong>+{difficulties[task.difficulty].xp} XP</strong><span>{skill.name}</span></div></div>
     <label>Сколько минут заняло? <span className="progress-optional">необязательно</span><input type="number" min={0} max={100000} step={1} inputMode="numeric" value={minutes} onChange={e => setMinutes(e.target.value)} placeholder="Например, 25" /></label>
     <p className="progress-hint">Минуты сохраняются в истории и не увеличивают XP. После подтверждения отменить начисление нельзя.</p>
@@ -136,7 +143,7 @@ export default function ProgressPanel({ progress, onPractice, onCompleted, onGra
           const children=tasks.filter(candidate=>candidate.parentTaskId===task.id);
           return <div className={`progress-task-tree${depth?' is-subtask':''}`} key={task.id} style={styleFor(skill.color)}>
             <article className="progress-task" style={styleFor(skill.color)}>
-              <div className="progress-task-main"><span className="progress-task-skill">{skill.name}{skill.archived ? ' · навык в архиве' : ''}{depth>0&&<span className="progress-subtask-badge">Подзадача</span>}</span><h2>{task.title}</h2>{task.description && <p className="progress-task-description">{task.description}</p>}<div className="progress-task-meta"><span>{difficulties[task.difficulty].label}</span><span>{event ? `+${event.xp} XP получено` : `+${difficulties[task.difficulty].xp} XP`}</span>{goalNames.length>0&&<span>Цели: {goalNames.join(', ')}</span>}{task.dueDate && <span>Срок: {dateLabel(task.dueDate)}</span>}{event && <span>Выполнено {dateLabel(event.at)}{event.minutes !== null ? ` · ${event.minutes} мин` : ''}</span>}{task.status === 'archived' && <span>В архиве</span>}</div></div>
+              <div className="progress-task-main"><span className="progress-task-skill">{skill.name}{skill.archived ? ' · навык в архиве' : ''}{depth>0&&<span className="progress-subtask-badge">Подзадача</span>}</span><h2>{task.title}</h2>{task.reviewMode === 'ai_text' && !event && <p className="progress-field-help">Разбор с AI · {task.criterion}</p>}{event?.reviewSummary && <details><summary>Итог разбора</summary><p>{event.reviewSummary}</p></details>}{task.description && <p className="progress-task-description">{task.description}</p>}<div className="progress-task-meta"><span>{difficulties[task.difficulty].label}</span><span>{event ? `+${event.xp} XP получено` : `+${difficulties[task.difficulty].xp} XP`}</span>{goalNames.length>0&&<span>Цели: {goalNames.join(', ')}</span>}{task.dueDate && <span>Срок: {dateLabel(task.dueDate)}</span>}{event && <span>Выполнено {dateLabel(event.at)}{event.minutes !== null ? ` · ${event.minutes} мин` : ''}</span>}{task.status === 'archived' && <span>В архиве</span>}</div></div>
               <div className="progress-task-actions"><button className="button secondary progress-add-subtask" disabled={busy} onClick={()=>{setSkillFilter(task.skillId);setStatusFilter('all');setGoalFilter('all');setTab('tasks');setModal({kind:'task',parentTask:task});}}><GitBranch size={16}/>Добавить подзадачу</button>{task.status === 'planned' && <button className="button primary" disabled={busy || skill.archived} onClick={() => setModal({ kind: 'complete', task })}><Check size={16} />Выполнить</button>}<button className="progress-icon-button" aria-label={`Изменить задачу ${task.title}`} onClick={() => setModal({ kind: 'task', task })}><Pencil size={16} /></button>{task.status === 'planned' ? <button className="progress-icon-button" aria-label={`Удалить задачу ${task.title}`} onClick={() => setModal({ kind: 'delete', task })}><Trash2 size={16} /></button> : task.status === 'completed' && <button className="progress-icon-button" disabled={busy} aria-label={`Архивировать задачу ${task.title}`} onClick={async () => { if (await command({ kind: 'archiveTask', id: task.id })) showSuccess('Задача в архиве. Опыт сохранён.'); }}><Archive size={17} /></button>}</div>
             </article>
             {children.length>0&&<div className="progress-task-children">{children.map(child=>renderTask(child,depth+1))}</div>}
@@ -155,8 +162,8 @@ export default function ProgressPanel({ progress, onPractice, onCompleted, onGra
           showSuccess(modal.task ? 'Задача обновлена.' : modal.parentTask?'Подзадача добавлена.':'Новый шаг запланирован.');
         }
       }} />}
-      {modal.kind === 'complete' && <CompleteForm task={modal.task} skill={data.skills.find(s => s.id === modal.task.skillId)!} busy={busy} close={close} save={async minutes => {
-        const before = skillXp(data, modal.task.skillId), next = await command({ kind: 'completeTask', id: modal.task.id, minutes, at: new Date().toISOString() });
+      {modal.kind === 'complete' && <CompleteForm task={modal.task} skill={data.skills.find(s => s.id === modal.task.skillId)!} busy={busy} close={close} save={async (minutes, reviewSummary) => {
+        const before = skillXp(data, modal.task.skillId), next = await command({ kind: 'completeTask', id: modal.task.id, minutes, reviewSummary, at: new Date().toISOString() });
         if (!next) return;
         const xp = skillXp(next, modal.task.skillId), skill = next.skills.find(s => s.id === modal.task.skillId)!;
         const level = levelProgress(xp), leveled = level.level > levelProgress(before).level;
