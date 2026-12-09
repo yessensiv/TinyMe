@@ -54,7 +54,24 @@ const db = () =>
     },
   });
 export async function loadMusic(owner: string) {
-  return (await (await db()).get("state", owner)) as MusicState | undefined;
+  const storage=await db();
+  const saved=await storage.get('state',owner) as MusicState|undefined;
+  if(saved || owner==='guest')return saved;
+  const tx=storage.transaction(['state','files'],'readwrite');
+  const states=tx.objectStore('state'), files=tx.objectStore('files');
+  const existing=await states.get(owner) as MusicState|undefined;
+  if(existing || await states.get('legacy-music-owner')){await tx.done;return existing;}
+  const old=await states.get('guest') as MusicState|undefined;
+  if(old){
+    for(const track of old.tracks.filter(t=>!t.builtin&&!t.workshop)){
+      const file=await files.get('guest:'+track.id);
+      if(file)await files.put(file,owner+':'+track.id);
+    }
+    await states.put(old,owner);
+    await states.put(owner,'legacy-music-owner');
+  }
+  await tx.done;
+  return old;
 }
 export async function saveMusic(owner: string, state: MusicState) {
   await (await db()).put("state", state, owner);

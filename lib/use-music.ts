@@ -81,7 +81,7 @@ export function useMusic(owner: string, notify: (s: string) => void) {
   const savedMusic = useRef<PlayerSave<MusicSave> | null>(null);
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
-  const cloud = owner !== "guest";
+  const cloud = communityCloud && owner !== "guest";
   const ready = loaded && loadedOwner === owner;
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);

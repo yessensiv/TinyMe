@@ -1,0 +1,244 @@
+export const interestTypes: Record<string, string[]> = {
+  'Кино и ТВ': ['Фильм', 'Мультфильм', 'Аниме', 'Сериал', 'Телепередача'],
+  Спорт: ['Футбол', 'Баскетбол', 'Хоккей', 'Теннис', 'Скейтбординг'],
+  Творчество: ['Рисунок', 'Скульптура', 'Брелок', 'Одежда'],
+  Музыка: ['Трек', 'Альбом', 'Концерт', 'Инструмент'],
+  'Игры и книги': ['Видеоигра', 'Настолка', 'Книга', 'Комикс', 'Манга'],
+  Дневник: ['Страница'],
+};
+export const cassetteMoods = ['До мурашек','Уютное','Взорвало мозг','До слёз','Пересмотрю','На один вечер'] as const;
+export type Mood = typeof cassetteMoods[number];
+export type Interest = {
+  artifact?: { date?:string; score?:string; home?:string; away?:string; photo?:string; character?:string; quote?:string };
+  mood?: Mood;
+  id: string;
+  owner: string;
+  category: string;
+  medium: string;
+  title: string;
+  caption: string;
+  watched: boolean;
+  shared: boolean;
+  created: string;
+  shelf: string;
+  shelfName: string;
+  related: string;
+  tags: string;
+  track: string;
+  trackId?: string;
+};
+export type ResponseNote = {
+  id: string;
+  entry: string;
+  author: string;
+  name: string;
+  body: string;
+  liked: boolean;
+};
+export type ShelfData = {
+  furniture?: import('./model').Item[];
+  entries: Interest[];
+  responses: ResponseNote[];
+};
+export type ShelfAction =
+  | { type: 'save'; entry: Interest }
+  | { type: 'visit'; owner: string }
+  | { type: 'visibility'; category: string; shared: boolean }
+  | {
+      type: 'reply' | 'like';
+      id: string;
+      entry: string;
+      body: string;
+      active?: boolean;
+    };
+export type Credit = {
+  owner: string;
+  kind: string;
+  target: string;
+  date: string;
+  amount: number;
+};
+export type ShelfStore = ShelfData & { credits: Credit[] };
+export const blankShelf = (): ShelfStore => ({
+  entries: [],
+  responses: [],
+  credits: [],
+});
+export function blankEntry(
+  owner: string,
+  id: string,
+  category = 'Кино и ТВ',
+): Interest {
+  return {
+    id,
+    owner,
+    category,
+    medium: interestTypes[category][0],
+    title: '',
+    caption: '',
+    watched: false,
+    shared: false,
+    created: new Date().toISOString(),
+    shelf: '',
+    shelfName: '',
+    related: '',
+    tags: '',
+    track: '',
+  };
+}
+export function readShelf(
+  store: ShelfStore,
+  actor: string,
+  owner: string,
+  published: boolean,
+): ShelfData {
+  const entries = store.entries.filter(
+    (e) => e.owner === owner && (actor === owner || (published && e.shared)),
+  );
+  const ids = new Set(entries.map((e) => e.id));
+  return {
+    entries: entries.map((e) => ({
+      ...e,
+      related: ids.has(e.related) ? e.related : '',
+      ...(actor === owner ? {} : { trackId: undefined }),
+    })),
+    responses: store.responses.filter((r) => ids.has(r.entry)),
+  };
+}
+const rates: Record<string, [amount: number, limit: number]> = {
+  save: [5, 1],
+  visit: [2, 3],
+  reply: [2, 2],
+  like: [1, 3],
+};
+export function applyShelf(
+  store: ShelfStore,
+  actor: string,
+  name: string,
+  action: ShelfAction,
+  published: (id: string) => boolean,
+  day = new Date().toISOString().slice(0, 10),
+) {
+  if (!actor) throw Error('Войди, чтобы сохранить изменения.');
+  let target: string;
+  if (action.type === 'visibility') {
+    if (
+      !Object.hasOwn(interestTypes, action.category) ||
+      action.category === 'Дневник'
+    )
+      throw Error('Выбери коллекцию.');
+    store.entries = store.entries.map((e) =>
+      e.owner === actor && e.category === action.category
+        ? { ...e, shared: action.shared }
+        : e,
+    );
+    return 0;
+  }
+  if (action.type === 'save') {
+    const e = action.entry;
+    const old = store.entries.find((row) => row.id === e.id);
+    if (old && old.owner !== actor) throw Error('Чужая запись.');
+    if (
+      !Object.hasOwn(interestTypes,e.category) || typeof e.medium!=='string' || !e.medium.trim() || e.medium.length>60 ||
+      !e.title.trim() ||
+      e.title.length > 120 ||
+      e.caption.length > 2000
+    )
+      throw Error('Проверь название и подпись.');
+    if (
+      e.related &&
+      !store.entries.some(
+        (row) => row.owner === actor && row.id === e.related && row.id !== e.id,
+      )
+    )
+      throw Error('Связанная запись недоступна.');
+    const next = {
+      ...e,
+      owner: actor,
+      title: e.title.trim(),
+      created: old?.created ?? new Date().toISOString(),
+    };
+    store.entries = [next, ...store.entries.filter((row) => row.id !== e.id)];
+    if (old || e.category === 'Дневник') return 0;
+    target = day;
+  } else if (action.type === 'visit') {
+    if (actor === action.owner || !published(action.owner)) return 0;
+    target = action.owner;
+  } else {
+    const e = store.entries.find((row) => row.id === action.entry);
+    if (!e || (actor !== e.owner && !(e.shared && published(e.owner))))
+      throw Error('Запись больше недоступна.');
+    const like = action.type === 'like';
+    if (like && action.active === false) {
+      store.responses = store.responses.filter(
+        (r) => !(r.entry === e.id && r.author === actor && r.liked),
+      );
+      return 0;
+    }
+    if (
+      store.responses.some(
+        (row) =>
+          row.id === action.id ||
+          (like && row.liked && row.author === actor && row.entry === e.id),
+      )
+    )
+      return 0;
+    if (!like && (!action.body.trim() || action.body.length > 1000))
+      throw Error('Напиши до 1000 символов.');
+    store.responses.push({
+      id: action.id,
+      author: actor,
+      name,
+      entry: e.id,
+      body: like ? '' : action.body.trim(),
+      liked: like,
+    });
+    if (actor === e.owner) return 0;
+    target = e.id;
+  }
+  const [amount, limit] = rates[action.type];
+  const previous = store.credits.filter(
+    (c) => c.owner === actor && c.kind === action.type,
+  );
+  if (
+    previous.some((c) => c.target === target) ||
+    previous.filter((c) => c.date === day).length >= limit
+  )
+    return 0;
+  store.credits.push({
+    owner: actor,
+    kind: action.type,
+    target,
+    date: day,
+    amount,
+  });
+  return amount;
+}
+export const listeningPrizes = [
+  {
+    minutes: 600,
+    id: 'record-copper',
+    name: 'Медный проигрыватель',
+    color: '#ba7853',
+  },
+  {
+    minutes: 100000,
+    id: 'record-gold',
+    name: 'Золотой проигрыватель',
+    color: '#e4bb55',
+  },
+];
+export function listeningMinutes(
+  stats: { day: string; seconds: number }[],
+  year: number,
+) {
+  return Math.floor(
+    stats.reduce(
+      (sum, s) =>
+        s.day.startsWith(String(year) + '-')
+          ? sum + Math.max(0, s.seconds)
+          : sum,
+      0,
+    ) / 60,
+  );
+}

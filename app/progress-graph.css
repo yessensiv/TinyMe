@@ -89,3 +89,17 @@
   .graph-page-actions {grid-column:1/-1;}
   .graph-page-actions .button {flex:1;}
 }
+
+/* The map and journal share the same full-viewport scroll area. */
+.immersive:is([data-view="progress"],[data-view="graph"]) .main {
+  inset-inline:0;
+  width:100%;
+  max-width:none;
+  padding-inline:clamp(12px,3vw,52px)!important;
+}
+.immersive:is([data-view="progress"],[data-view="graph"]) .main .page-content {
+  width:100%;
+  max-width:1280px;
+  margin-inline:auto;
+  padding-inline:0;
+}

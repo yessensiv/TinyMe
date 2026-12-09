@@ -4,9 +4,8 @@ import Link from "next/link";
 import packageInfo from "../package.json";
 import ThemeSelector from "./ThemeSelector";
 import LocalAccountPanel from "./LocalAccountPanel";
-import { useProgress } from '@/lib/use-progress';
-import { displayedSkillRewards, skillActivities } from '@/domain/skill-growth';
-import { graphHref, milestoneNodeId, type GraphContext } from '@/domain/progress-graph';
+import { useLocalAccount } from '@/lib/use-local-account';
+import { listeningMinutes, listeningPrizes } from '@/domain/interests';
 import { useEffect, useState, useCallback, useLayoutEffect, useRef, useMemo } from "react";
 import {
   Search,
@@ -81,8 +80,7 @@ import { useNotifications } from "@/lib/use-notifications";
 import { useNotificationSound } from "@/lib/use-notification-sound";
 const CollectibleViewer=dynamic(()=>import('./CollectibleViewer'),{ssr:false});
 const ResidentWardrobe=dynamic(()=>import('./ResidentWardrobe'),{ssr:false});
-const ProgressGraph=dynamic(()=>import('./ProgressGraph'));
-const ProgressPanel = dynamic(() => import('./ProgressPanel'));
+const InterestShelf = dynamic(() => import('./InterestShelf'));
 const MusicLibrary = dynamic(() => import('./MusicLibrary'));
 const MusicStatistics = dynamic(() => import('./MusicStatistics'));
 const RoomShop = dynamic(() => import('./RoomShop'), {
@@ -112,11 +110,9 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
     const live = liveProducts.get(item.productId);
     return live ? { ...original, name: live.name, category: live.category } : original;
   }, [liveProducts]);
-  const progress = useProgress(r.user?.id);
-  const growthActivities = useMemo(()=>skillActivities(progress.data),[progress.data]);
-  const [growthTab,setGrowthTab]=useState<'skills'|'tasks'|'rewards'>('skills');
-  const [focusedReward,setFocusedReward]=useState<string|undefined>();
-  const growthRewards = useMemo(()=>displayedSkillRewards(progress.data).map(reward=>({...reward,selected:reward.id===focusedReward})),[progress.data,focusedReward]);
+  const identity = useLocalAccount();
+  const libraryOwner = r.user?.id ?? identity.account?.id ?? 'guest';
+  const [interestShelf,setInterestShelf] = useState('');
   const moves = usePlacementHistory(r.room.items, r.user?.id ?? 'guest', r.command, r.setNotice);
   const notificationSound = useNotificationSound();
   const notifications = useNotifications({ scope: r.user?.id ?? "guest", loaded: r.loaded, activeMs: r.room.activeMs }, r.notice, notificationSound.play, studio.data?.settings.reward);
@@ -131,7 +127,9 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
   const storm = useStorm(motion.enabled);
   const atmosphere=useAtmosphere({lighting,season,accentLights,rain,storm,wind},r.setNotice);
   const [rainOpen,setRainOpen]=useState(false);
-  const music = useMusic(r.user?.id ?? "guest", r.setNotice);
+  const music = useMusic(libraryOwner, r.setNotice);
+  const musicYear=new Date().getFullYear();
+  const minutesThisYear=listeningMinutes(music.music.stats,musicYear);
   const [restMode,setRestMode]=useState(false);
   const [restVolumeOpen,setRestVolumeOpen]=useState(false);
   useEffect(()=>{
@@ -186,7 +184,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
   const [productId, setProductId] = useState(initialProductId);
   const [shopFilters, setShopFilters] = useState(defaultShopFilters);
   const [shopReturnTarget, setShopReturnTarget] = useState<string>();
-  const [graphContext,setGraphContext]=useState<GraphContext>({});
+
   useLayoutEffect(()=>{
     const read=()=>{
       const url=new URL(window.location.href);
@@ -196,7 +194,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
         setShopReturnTarget(shopCardTarget(url.hash));
         setView('shop');
       } else if(url.pathname==='/graph') {
-        setGraphContext({skill:url.searchParams.get('skill')||undefined,focus:url.searchParams.get('focus')||undefined});
+
         setView('graph');
       } else if(url.pathname==='/room') {
         setProductId(undefined);
@@ -205,16 +203,15 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           setShopFilters(readShopFilters(url.searchParams));
           setShopReturnTarget(shopCardTarget(url.hash));
         }
-        setView(desired&&['progress','shop','inventory','music','stats','profile','settings'].includes(desired)?desired:'room');
+        setView(desired==='interests'?'progress':desired&&['progress','shop','inventory','music','stats','profile','settings'].includes(desired)?desired:'room');
       }
     };
     read();window.addEventListener('popstate',read);
     return()=>window.removeEventListener('popstate',read);
   },[setView]);
-  const openGraph=(skill?:string,focus?:string)=>{
-    if(window.location.pathname!=='/graph')window.history.replaceState(null,'','/room'+(view==='room'?'':`?view=${encodeURIComponent(view)}`));
-    const context={skill,focus};
-    window.history.pushState(null,'',graphHref(context));setGraphContext(context);setView('graph');
+  const interestGraph=(open:boolean)=>{
+    window.history.pushState(null,'',open?'/graph':'/room?view=interests');
+    setView(open?'graph':'progress');
   };
   const [inventorySearch,setInventorySearch]=useState('');
   const [inventoryStatus,setInventoryStatus]=useState('Все');
@@ -315,12 +312,12 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
       if (url.pathname + url.search + url.hash !== path) window.history.pushState(null, '', path);
       setProductId(nextProductId);
       setShopReturnTarget(returnTo === undefined ? undefined : shopCardId(returnTo));
-    } else if (url.pathname === '/graph' || isShopPath(url.pathname) || url.searchParams.has('view')) {
-      const path = next === 'room' ? '/room' : `/room?view=${encodeURIComponent(next)}`;
+    } else if (next === 'progress' || url.pathname === '/graph' || isShopPath(url.pathname) || url.searchParams.has('view')) {
+      const path = next === 'room' ? '/room' : `/room?view=${next==='progress'?'interests':encodeURIComponent(next)}`;
       if (url.pathname + url.search !== path) window.history.pushState(null, '', path);
       setProductId(undefined);
     }
-    if(next==='progress'){setGrowthTab('skills');setFocusedReward(undefined);}
+    if(next==='progress')setInterestShelf('');
     dockReturn.current=document.activeElement as HTMLElement;
     if(next!=='room'){setExpanded(false);setSelected(null);setDraft(null);setRainOpen(false);setColorDraft(null);setFurnitureColor(null);}
     setView(next);
@@ -520,7 +517,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     key={inspectorItem.id} item={inspectorItem} items={r.room.items} draft={draft} error={draftError} busy={r.busy} notifications={notificationCenter}
                     onDraft={setDraft} onEdit={() => edit(inspectorItem)} onRotate={direction => rotateItem(inspectorItem.id,direction)}
                     onColor={() => openFurnitureColor(inspectorItem)} onToggle={() => { void r.command('toggle',{id:inspectorItem.id}); }}
-                    onRemove={() => { void storeItem(inspectorItem); }}
+                    onShelf={()=>{navigate("progress");setInterestShelf(inspectorItem.id);}} onRemove={() => { void storeItem(inspectorItem); }}
                     onPlace={place} onClose={() => { setFurnitureColor(null); setSelected(null); setDraft(null); setExpanded(false); }}/>
                   }
                 >
@@ -543,11 +540,15 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     active={view === 'room'}
                     accentLights={accentLights.value}
                     season={season.season}
-                    onInteract={id => { void r.command('toggle', {id}); }}
+                    onInteract={id => {
+                      const target=r.room.items.find(i=>i.id===id);
+                      if(!target)return;
+                      const kind=productOf(target).kind;
+                      if(kind==='record' && target.productId!=='film-projector')navigate('music');
+                      else if(kind==='shelf'||kind==='books'||target.productId==='film-projector'){navigate('progress');setInterestShelf(id);}
+                      else void r.command('toggle',{id});
+                    }}
                     residentLook={resident.look}
-                    skillActivities={growthActivities}
-                    skillRewards={growthRewards}
-                    onReward={id=>{const reward=growthRewards.find(r=>r.id===id);if(reward){setFocusedReward(id);openGraph(reward.skillId,milestoneNodeId(reward.skillId,reward.level));}}}
                     residentScene={resident.scene}
                     residentMode={resident.mode}
                     residentCommand={resident.command}
@@ -669,9 +670,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     onChange={color=>setFurnitureColor({...furnitureColor,color})} onClose={()=>setFurnitureColor(null)}
                     onSave={async()=>{if(await r.command('color',{id:furnitureColor.id,color:furnitureColor.color})){setFurnitureColor(null);r.setNotice('Цвет мебели сохранён');}}}/>}
                   {!showcase && <ResidentPanel items={r.room.items} mode={resident.mode} status={resident.status}
-                    skills={growthActivities} rewards={growthRewards}
-                    onSkill={resident.sendSkill}
-                    onRewards={()=>{setGrowthTab('rewards');setFocusedReward(undefined);setView('progress');}}
                     onStyle={() => setWardrobe(true)} styleReady={resident.lookReady}
                     disabled={r.busy || !r.loaded || !resident.lookReady || !!draft || !!colorDraft || !!furnitureColor}
                     motion={motion.enabled} reduced={motion.reduced} onEnableMotion={motion.toggle}
@@ -746,12 +744,9 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
 
       <main id="main-content" tabIndex={-1} className="main pb-32 font-sans" aria-hidden={view === "room"} inert={view === "room"}>
         <div className="page-content">
-          {view === "progress" && <ProgressPanel progress={progress} initialTab={growthTab} focusedReward={focusedReward}
-            onGraph={openGraph}
-            onPractice={id=>{resident.sendSkill(id);setView('room');}}
-            onCompleted={(message,id)=>{notifications.notify({kind:'info',title:'Шаг к новому мастерству',message});if(resident.mode==='auto')resident.reactSkill(id);}} />}
-          {view === 'graph' && <ProgressGraph data={progress.data} loaded={progress.loaded} error={progress.error} context={graphContext}
-            onNavigate={context=>openGraph(context.skill,context.focus)} onRoom={()=>navigate('room')} onProgress={()=>navigate('progress')} command={progress.command}/>}
+          {(view==='progress'||view==='graph')&&identity.ready&&<InterestShelf key={libraryOwner+':'+interestShelf} owner={libraryOwner} viewer={libraryOwner}
+            initialDiary={r.room.items.some(i=>i.id===interestShelf&&i.productId==='journal-book')} initialShelf={interestShelf} places={r.room.items.filter(i=>i.x!==null).map(i=>({id:i.id,name:productOf(i).name}))}
+            graph={view==='graph'} onGraph={interestGraph} track={music.current?.title} tracks={music.music.tracks.map(t=>({id:t.id,name:t.title}))} onPlay={id=>{navigate('music');if(music.current.id!==id||!music.playing)void music.play(id);}}/>}
           {shopOpened && <RoomShop active={view === 'shop'} owner={r.user?.id} workshop={studio} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
             balance={r.room.balance} ownedCounts={ownedCounts} threshold={purchaseThreshold}
             busy={r.busy || !r.loaded} onNavigate={id => navigate('shop', id)} onInspect={product => setInspect({ product })}
@@ -813,6 +808,9 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             </>
           )}
           {view === "music" && <MusicLibrary music={music} />}
+          {view==='stats'&&<section className="interest-prizes"><h2>Коллекционные проигрыватели</h2><p>{musicYear} год · {minutesThisYear.toLocaleString('ru-RU')} минут прослушивания</p>
+            {listeningPrizes.map(p=><button className="button secondary" key={p.id} disabled={r.busy||minutesThisYear<p.minutes||r.room.items.some(i=>i.productId===p.id)} onClick={()=>void r.command('music-prize',{id:p.id,minutes:minutesThisYear})}>
+            {p.name} · {r.room.items.some(i=>i.productId===p.id)?'В коллекции':minutesThisYear>=p.minutes?'Получить':p.minutes.toLocaleString('ru-RU')+' минут'}</button>)}</section>}
           {view === "stats" && <MusicStatistics music={music.music} period={period} onPeriod={setPeriod}
             playing={music.playing} currentId={music.current.id} onPlay={music.play} onBrowse={() => setView("music")} />}
           {view === "profile" && <>
@@ -845,7 +843,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                 <section className="settings-card">
                   <HardDrive size={16} strokeWidth={1.75}/>
                   <h2>{communityCloud ? 'Сохранение в аккаунте' : 'Локальное сохранение'}</h2>
-                  <p>{communityCloud ? 'Комната, монеты, покупки, избранное, прогресс и музыка доступны на устройствах, где ты вошёл в аккаунт.' : 'Комната, покупки, музыка и прогресс остаются в этом браузере.'}</p>
+                  <p>{communityCloud ? 'Комната, монеты, покупки, избранное, коллекции и музыка доступны на устройствах, где ты вошёл в аккаунт.' : 'Комната, покупки, музыка и коллекции остаются в этом браузере.'}</p>
                   {communityCloud && r.user ? <Link className="button primary" href={'/profiles/' + encodeURIComponent(r.user.id)}>Мой профиль</Link> : <button className="button primary" onClick={()=>setView('profile')}>О сохранении</button>}
                 </section>
                 <section className="settings-card">

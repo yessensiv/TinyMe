@@ -471,3 +471,14 @@
 @media (prefers-reduced-motion: reduce) {
   .shop-showcase .shop-heading::before {animation: none;}
 }
+
+.interest-subcategories{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.interest-subcategories:empty{display:none}.interest-prizes{padding:18px;background:var(--surface-panel);border:1px solid var(--border-control);border-radius:14px;margin-bottom:16px}.interest-prizes button{margin:4px}
+
+/* Keep the cover and both transport buttons inside the player half of the dock. */
+.immersive[data-view="shop"] .shop-unified-dock .player:not([data-expanded="true"]) {
+  min-width:0;
+  grid-template-columns:40px minmax(0,1fr) 44px 40px;
+  gap:6px;
+}
+.shop-unified-dock .player:not([data-expanded="true"]) .island-toggle {margin-inline:0;}
+.immersive[data-view="shop"] .shop-unified-dock .player-track {min-width:0;width:auto;}

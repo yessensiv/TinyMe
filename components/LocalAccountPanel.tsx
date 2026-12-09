@@ -16,7 +16,7 @@ export default function LocalAccountPanel() {
       <div><h2>{account.name}</h2><p>{account.email}</p></div>
     </div>
     <div className={styles.row}><strong>Комната</strong><span>{account.role === 'admin' ? 'Администратор · доступ к мастерской' : 'Пользователь'}</span></div>
-    <p>Комната, музыка и прогресс сохраняются в этом браузере.</p>
+    <p>Комната, музыка и коллекции сохраняются в этом браузере.</p>
     <Link className={styles.social} href={href}><Users size={20}/><span><strong>Профиль сообщества</strong><small>Отзывы и подборки товаров</small></span><ArrowUpRight size={18}/></Link>
     <SignOutButton className={styles.logout}/>
   </section>;

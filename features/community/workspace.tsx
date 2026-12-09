@@ -1,5 +1,7 @@
 'use client';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import InterestShelf from '@/components/InterestShelf';
+import { discoverInterests, shelfChanged } from '@/lib/interest-shelves';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -166,15 +168,17 @@ function Templates({ model, onChoose }: {
     return <section className={ui.templateSection} id="selection-templates"><div className={ui.sectionTitle}><h2>Готовые шаблоны</h2><p>Возьми готовый набор вещей и измени его под свою комнату.</p></div><div className={ui.templateGrid}>{selectionTemplates(model.state.products).map(template => <article className={ui.templateCard} key={template.title}><div className={ui.templateArt}>{selectionProducts(model.state, template.productIds).map(p => <FurniturePreview key={p.id} product={p}/>)}</div><h3>{template.title}</h3><p>{template.description}</p>{model.actor ? <button className={base.quiet} type="button" onClick={() => onChoose(template)}><Plus size={15}/>Взять за основу</button> : <Link className={base.quiet} href={{ pathname: '/login', query: { next: '/community' } }}>Войти и создать</Link>}</article>)}</div></section>;
 }
 export function CommunityPage({ model }: { model: CommunityModel }) {
-  const [tab, setTab] = useState<'selections' | 'people'>('selections');
+  const [tab, setTab] = useState<'selections' | 'people'>('people');
   const [query, setQuery] = useState('');
   const [created, setCreated] = useState<Selection>();
   const [seed, setSeed] = useState<{ title?: string; description?: string; productIds?: string[] } | null>(null);
   const needle = query.trim().toLocaleLowerCase('ru');
   const publicSelections = model.state.selections.filter(selection => selection.public);
+  const [directory,setDirectory]=useState<{owner:string;label:string}[]>([]);
+  useEffect(()=>{let live=true;const read=()=>void discoverInterests().then(d=>{if(live)setDirectory(d);}).catch(()=>{if(live)setDirectory([]);});read();window.addEventListener(shelfChanged,read);window.addEventListener('focus',read);window.addEventListener('storage',read);return()=>{live=false;window.removeEventListener(shelfChanged,read);window.removeEventListener('focus',read);window.removeEventListener('storage',read);};},[]);
   const publicProfiles = model.state.profiles.filter(profile => profile.public);
   const selections = publicSelections.filter(selection => `${selection.title} ${selection.description}`.toLocaleLowerCase('ru').includes(needle));
-  const profiles = publicProfiles.filter(profile => `${profile.name} ${profile.bio}`.toLocaleLowerCase('ru').includes(needle));
+  const profiles = publicProfiles.filter(profile => `${profile.name} ${profile.bio} ${directory.filter(e=>e.owner===profile.id).map(e=>e.label).join(" ")}`.toLocaleLowerCase('ru').includes(needle));
   const viewingPeople = tab === 'people';
   const hasEntries = (viewingPeople ? publicProfiles : publicSelections).length > 0;
 
@@ -187,7 +191,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
 
   return <>
     <section className={ui.hero}>
-      <div><h1>Сообщество</h1><p>Смотри, какие вещи участники собирают вместе, и сохраняй идеи для своей комнаты.</p></div>
+      <div><h1>Сообщество</h1><p>Найди людей по интересам. Загляни в их комнаты и начни разговор с любимой вещи.</p></div>
       {model.actor ? <div className={ui.heroActions}>
         <Link className={base.quiet} href={path('/profiles', model.actor.id)}><Layers size={16} aria-hidden="true"/>Мои подборки</Link>
         <button className={base.primary} type="button" onClick={() => setSeed({})}><Plus size={17} aria-hidden="true"/>Создать подборку</button>
@@ -204,7 +208,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
       </div>
       {hasEntries && <label className={ui.search}><Search size={18} aria-hidden="true"/>
         <span className={base.srOnly}>{viewingPeople ? 'Поиск участников' : 'Поиск публичных подборок'}</span>
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={viewingPeople ? 'Найти участника…' : 'Найти подборку…'}/>
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={viewingPeople ? 'Имя, фильм или увлечение…' : 'Найти подборку…'}/>
       </label>}
     </div>
     {created && <div className={ui.success} role="status"><Check size={17} aria-hidden="true"/>
@@ -262,7 +266,7 @@ export function ProfilePage({ model, id, renderReview }: {
     <section className={ui.profileHero}><span className={base.bigAvatar}>{name.slice(0, 1)}</span><div className={ui.profileInfo}><span className={base.eyebrow}>{own && !preview ? 'МОЁ МЕСТО В TINYME' : 'ПРОФИЛЬ TINYME'}</span><h1>{name}</h1><p>{profile?.bio || (own && !preview ? 'Добавь пару слов о себе — пусть профиль станет твоим.' : 'Маленькие детали большого уюта.')}</p><span className={ui.visibilityBadge}>{profile?.public ? <Globe size={14}/> : <LockKeyhole size={14}/>}{profile?.public ? 'Публичный профиль' : 'Профиль скрыт'}</span></div>
       {own && !preview && <div className={ui.profileButtons}><button className={base.primary} onClick={() => setEditing(true)}><Pencil size={16}/>Редактировать</button><button className={base.quiet} onClick={() => setPreview(true)}><Eye size={16}/>Публичный вид</button><SignOutButton className={ui.textButton}/></div>}
     </section>
-    {(!preview || profile?.public) && <><div className={ui.communityToolbar}><div className={ui.tabs} aria-label="Содержимое профиля"><button type="button" aria-pressed={tab === 'selections'} onClick={() => setTab('selections')}><Layers size={17}/>{own && !preview ? 'Мои подборки' : 'Подборки'} <span>{selections.length}</span></button><button type="button" aria-pressed={tab === 'reviews'} onClick={() => setTab('reviews')}><MessageCircle size={17}/>Отзывы <span>{reviews.length}</span></button></div>{own && !preview && <button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Новая подборка</button>}</div>
+    {(!preview || profile?.public) && <><InterestShelf key={id} publicView owner={id} viewer={model.actor?.id??''}/><div className={ui.communityToolbar}><div className={ui.tabs} aria-label="Содержимое профиля"><button type="button" aria-pressed={tab === 'selections'} onClick={() => setTab('selections')}><Layers size={17}/>{own && !preview ? 'Мои подборки' : 'Подборки'} <span>{selections.length}</span></button><button type="button" aria-pressed={tab === 'reviews'} onClick={() => setTab('reviews')}><MessageCircle size={17}/>Отзывы <span>{reviews.length}</span></button></div>{own && !preview && <button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Новая подборка</button>}</div>
       <section className={ui.contentSection}>{tab === 'selections' ? <><SelectionCards model={model} selections={selections} onEdit={own && !preview ? existing => setEditor({ existing }) : undefined} onDelete={own && !preview ? remove : undefined}/>{!selections.length && <EmptyState title={own && !preview ? 'Сохрани свою первую идею' : 'Публичных подборок пока нет'} text={own && !preview ? 'Собери вещи для будущей комнаты или начни с готового шаблона.' : 'Здесь появятся подборки, которыми автор захочет поделиться.'}>{own && !preview && <><button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Создать подборку</button><Link className={base.quiet} href="/catalog">Выбрать вещи</Link></>}</EmptyState>}</> : <>{reviews.map(r => <div key={r.id}>{renderReview(r, preview)}</div>)}{!reviews.length && <EmptyState title="Отзывов пока нет" text={own && !preview ? 'Расскажи о любимой вещи — твой опыт поможет другим.' : 'Здесь появятся впечатления автора о вещах.'}><Link className={base.primary} href="/catalog">Посмотреть каталог</Link></EmptyState>}</>}</section>
       {own && !preview && tab === 'selections' && !selections.length && <Templates model={model} onChoose={seed => setEditor({ seed })}/>}</>}
     {editing && own && <ProfileEditor model={model} onClose={() => setEditing(false)}/>}

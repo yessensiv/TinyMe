@@ -1,12 +1,12 @@
 "use client";
 import { useRouter } from 'next/navigation';
 import { shopPath } from '@/domain/shop';
-import { Home, Sprout, Armchair, Package, Music2, ChartNoAxesCombined, ShieldCheck } from 'lucide-react';
+import { Home, LibraryBig, Armchair, Package, Music2, ChartNoAxesCombined, ShieldCheck } from 'lucide-react';
 import styles from './room-dock.module.css';
 
 const sections = [
   { id: 'room', label: 'Комната', icon: Home },
-  { id: 'progress', label: 'Развитие', icon: Sprout },
+  { id: 'progress', label: 'Увлечения', icon: LibraryBig },
   { id: 'shop', label: 'Магазин', icon: Armchair },
   { id: 'inventory', label: 'Мои вещи', icon: Package },
   { id: 'music', label: 'Музыка', icon: Music2 },

@@ -1,3 +1,4 @@
+import { interestTags } from './interest-catalog';
 import { catalog as demo } from '../config/demo';
 import { catalog, type Product } from './model';
 import { parseWorkshop, type WorkshopItem } from './workshop';
@@ -32,6 +33,7 @@ export type Settings = {
   blocks: string[];
 };
 export type Studio = {
+  interestCatalogVersion?: number;
   version: 2;
   categories: Category[];
   collections: Collection[];
@@ -83,8 +85,8 @@ export function migrateStudio(raw: string | null): Studio {
       collectionId: collection ?? null,
       description: shopDescriptions[p.id] ?? '',
       images: image ? [image] : [],
-      tags: [],
-      isNew: false,
+      tags: interestTags[p.id] ?? [],
+      isNew: !!interestTags[p.id],
       recommended: false,
       limited: false,
       isPublished: true,
@@ -105,6 +107,7 @@ export function migrateStudio(raw: string | null): Studio {
     });
   }
   return {
+    interestCatalogVersion:1,
     version: 2,
     categories,
     collections,
@@ -132,6 +135,13 @@ export function readStudio(storage: Pick<Storage, 'getItem'>): Studio {
     !Array.isArray(data.collections)
   )
     throw Error('Повреждён каталог мастерской');
+  if(!data.interestCatalogVersion) {
+    const seed=migrateStudio(null);
+    const added=seed.items.filter(i=>interestTags[i.id]&&!data.items.some(old=>old.id===i.id));
+    data.items.push(...added);
+    data.categories.push(...seed.categories.filter(c=>added.some(i=>i.categoryId===c.id)&&!data.categories.some(old=>old.id===c.id)));
+    data.interestCatalogVersion=1;
+  }
   return data;
 }
 export function dated(start: string, end: string, today: string) {

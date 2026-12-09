@@ -331,7 +331,7 @@ export default function RoomCanvas(props: Props) {
         }
         // Open the inspector only after releasing the pointer: resizing the scene
         // during a drag would change its coordinate transform under the cursor.
-        if (!pending.moved && !latest.current.editing && ['lamp','record'].includes(productOf(pending.item).kind)) {
+        if (!pending.moved && !latest.current.editing && ['lamp','record','shelf','books'].includes(productOf(pending.item).kind)) {
           cancel(); latest.current.onInteract(pending.item.id); return;
         }
         if (!pending.moved || samePlacement(pending.preview, pending.origin)) { cancel(); latest.current.onSelect(pending.item.id); return; }

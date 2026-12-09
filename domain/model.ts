@@ -1,3 +1,4 @@
+import { interestCatalog } from './interest-catalog';
 import type { Appearance } from './appearance';
 import { validWorkshopImage } from './workshop';
 import { furnishStudio } from './studio-layout';
@@ -180,6 +181,7 @@ export const eveningCollection: Product[] = [
 ];
 catalog.push(...eveningCollection);
 catalog.push(...gamingCollection);
+catalog.push(...interestCatalog);
 catalog.push(
   {id:'books-stories',name:'Книги «Истории»',category:'Декор',price:8,w:1,h:1,kind:'books',color:'#8fa6a0',surface:'floor',collection:'quiet-evening'},
   {id:'lamp-table',name:'Лампа «Искра»',category:'Свет',price:22,w:1,h:1,kind:'lamp',color:'#e4c392',surface:'floor',collection:'quiet-evening'},
@@ -290,6 +292,7 @@ export type RoomData = {
   version: 1;
   layoutVersion?: number;
   appearance?: Appearance;
+  interestCredits?: number;
   balanceRevision?: number;
   revision: number;
   activeMs: number;

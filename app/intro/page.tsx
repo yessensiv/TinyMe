@@ -7,7 +7,7 @@ import styles from "@/features/intro/intro.module.css";
 export default function IntroPage() {
   return <main className={styles.intro}>
     <IntroOrnaments />
-    <span className={styles.corner}>TINYME / ДВОРЕЦ РАЗУМА</span>
+    <span className={styles.corner}>TINYME / КОМНАТА ПО ИНТЕРЕСАМ</span>
     <div className={styles.scene}>
       <PixelGears />
       <div className={styles.ambientFog} aria-hidden="true" />
@@ -37,7 +37,7 @@ export default function IntroPage() {
         <span className={styles.prompt}>Нажмите, чтобы продолжить</span>
       </div>
     </div>
-    <p className={styles.caption}><span aria-hidden="true">N</span><span className={styles.captionText}>МАЛЕНЬКОЕ<br />ВНУТРЕННЕЕ<br />ПРОСТРАНСТВО</span></p>
+    <p className={styles.caption}><span aria-hidden="true">N</span><span className={styles.captionText}>ТВОЯ КОМНАТА<br />ТВОИ<br />УВЛЕЧЕНИЯ</span></p>
     <ContinueIntroLink />
   </main>;
 }

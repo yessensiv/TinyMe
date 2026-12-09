@@ -26,6 +26,7 @@ import {
   shopHref,
   type ShopFilters,
 } from '@/domain/shop';
+import { interestTags } from '@/domain/interest-catalog';
 import { compatibleDecor, shopCollectionTitle, shopDescriptions } from '@/domain/shop-content';
 import type { WorkshopProduct } from '@/domain/workshop-catalog';
 import { characterDetails } from '@/engine/character-miniatures';
@@ -271,6 +272,7 @@ export default function RoomShop({
           [
             product.name,
             product.category,
+            ...(interestTags[product.id]??[]),
             product.game,
             shopCollectionTitle(product),
             descriptionOf(product),
@@ -830,6 +832,10 @@ export default function RoomShop({
             <ChevronRight size={18} />
           </button>
         </div>
+        {category && <div className="interest-subcategories" aria-label="Темы категории">
+          {Array.from(new Set(products.filter(p=>p.categoryId===category).flatMap(p=>interestTags[p.id]??[]))).map(tag=>
+            <button type="button" key={tag} className="shop-filter-chip" aria-pressed={search===tag} onClick={()=>{setDraft(null);update({search:search===tag?'':tag});}}>{tag}</button>)}
+        </div>}
       </section>
       <dialog
         ref={filtersPanel}

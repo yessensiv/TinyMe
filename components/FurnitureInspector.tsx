@@ -20,12 +20,13 @@ type Props = {
   onRotate: (direction: number) => void;
   onColor: () => void;
   onToggle: () => void;
+  onShelf?: () => void;
   onRemove: () => void;
   onPlace: () => void;
   onClose: () => void;
 };
 
-export default function FurnitureInspector({item,items,draft,error,busy,notifications,onDraft,onEdit,onRotate,onColor,onToggle,onRemove,onPlace,onClose}: Props) {
+export default function FurnitureInspector({item,items,draft,error,busy,notifications,onDraft,onEdit,onRotate,onColor,onToggle,onShelf,onRemove,onPlace,onClose}: Props) {
   const panel = useFloatingPanel<HTMLElement>({ inFlow: true });
   const rotationButton = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -77,6 +78,7 @@ export default function FurnitureInspector({item,items,draft,error,busy,notifica
 
     <div className="inspector-body">
       {notifications}
+      {onShelf && <button className="button secondary" onClick={onShelf}>Записи этого предмета</button>}
       <div className="inspector-location"><span className="inspector-location-dot"/>{support ? productOf(support).name : draft ? 'Выбираем новое место' : item.x === null ? 'В моих вещах' : item.parentId ? 'На мебели' : wall ? 'На стене' : 'В комнате'}<span className="inspector-size tabular-nums">{product.w} × {product.h}</span></div>
       {draft && tabletop && <div className="inspector-fields inspector-surface">
         <label htmlFor="item-surface">Куда поставить</label>

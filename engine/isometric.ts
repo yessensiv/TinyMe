@@ -447,6 +447,16 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
   g.restore(); }
   switch (product.kind) {
     case "books":
+      if(product.id==='retro-console'){
+        box(.1,.15,0,1.53,1,7,fabric);box(.27,.31,7,.98,.27,12,"#64677a");
+        box(.37,.59,12,.6,.02,4,"#d5be8d");box(.58,1.25,0,.8,.48,3,"#454956");box(1.12,1.41,3,.13,.14,1,"#bc775e");break;
+      }
+      if(product.id==='vhs-tape' || product.id==='journal-book'){
+        box(.02,.12,0,.95,.71,6,fabric);
+        box(.12,.18,6,.72,.25,1,"#ede0bd");
+        if(product.id==='vhs-tape')for(const x of [.26,.72])turned(x,.62,[[6,.12,.12],[7,.12,.12]],"#aaa593");
+        break;
+      }
       box(.05,.12,0,.88,.72,3,fabric);
       box(.09,.14,3,.82,.67,1.7,"#e6d9bd");
       box(.1,.07,4.7,.78,.84,2.8,"#bb8b77");
@@ -491,6 +501,20 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
       }
       break;
     case "vase":
+      if(product.id==='dress-form'){
+        turned(1,1,[[0,.57,.57],[4,.57,.57]],wood);box(.94,.94,4,.12,.12,29,metal);
+        turned(1,1,[[33,.55,.38],[44,.37,.28],[57,.58,.34],[67,.48,.29],[69,.18,.17],[74,.15,.14]],fabric);break;
+      }
+      if(product.id==='acoustic-guitar'){
+        turned(.92,1,[[0,.25,.15],[5,.55,.2],[19,.64,.2],[28,.4,.16],[39,.5,.19],[46,.18,.13]],fabric);
+        box(.85,.9,45,.18,.16,34,wood);box(.79,.87,79,.32,.22,8,fabric);box(.78,1.14,29,.23,.07,7,metal);
+        for(const x of [.88,.92,.96])box(x,1.08,20,.012,.04,61,"#e2d5b8");break;
+      }
+      if(product.id==='match-ball'){
+        turned(.5,.5,[[0,.18,.18],[4,.38,.38],[12,.48,.48],[18,.4,.4],[23,.19,.19],[24,.09,.09]],fabric);
+        turned(.5,.5,[[23,.16,.16],[24,.14,.14]],"#414348");break;
+      }
+
       if(product.id==='vase-mini') {
         turned(.5,.5,[[0,.18,.18],[4,.34,.34],[13,.38,.38],[20,.17,.17],[24,.17,.17]],fabric);
         turned(.5,.5,[[24.1,.11,.11],[24.2,.11,.11]],'#454b56');
@@ -508,6 +532,27 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
       }
       break;
     case "desk":
+      if(product.id==='skate-rack'){
+        for(const x of [.3,1.4]){box(x,.35,0,.24,1.1,4,wood);box(x,.74,4,.16,.2,14,wood);}
+        box(.09,.52,18,1.82,.58,4,fabric);
+        for(const x of [.32,1.47])for(const y of [.49,1.02])box(x,y,13,.16,.16,5,"#534e4a");
+        break;
+      }
+      if(product.id==='charm-stand'){
+        box(.2,.4,0,1.65,.9,4,wood);
+        for(const x of [.29,1.6])box(x,.73,4,.12,.12,44,wood);
+        box(.22,.7,45,1.58,.16,4,fabric);
+        for(const [x,c] of [[.55,"#c49d57"],[.9,"#8ba990"],[1.3,"#be7b7e"]] as const){
+          box(x,.76,32,.05,.05,12,metal);box(x-.1,.7,24,.24,.17,9,c);
+        }
+        break;
+      }
+      if(product.id==='canvas-easel'){
+        for(const x of [.3,1.52])box(x,.75,0,.12,.2,65,wood);
+        box(.93,.17,0,.15,.16,60,wood);box(.17,.8,28,1.6,.14,46,"#e6d4ac");
+        box(.28,.95,33,1.36,.04,13,"#8da98c");box(1.2,.95,56,.22,.04,7,"#cb9459");
+        box(.13,.73,24,1.73,.35,5,wood);break;
+      }
       for (const x of [0.2, w - 0.35])
         for (const y of [0.2, h - 0.35]) box(x, y, 0, 0.15, 0.15, 58, metal);
       box(0, 0, deskSurfaceHeight - 7, w, h, 7, wood);
@@ -665,7 +710,16 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
       break;
     case "shelf": {
       const frontBack=[90,180].includes(item.rotation),frontLeft=[180,270].includes(item.rotation);
-      const board=(level:number)=>box(0,0,[5,38,72,106][level],w,h,4,wood);
+      const board=(level:number)=>{
+        const z=[5,38,72,106][level];
+        box(0,0,z,w,h,4,wood);
+        if(product.id==='vhs-shelf' && level<3){
+          for(let i=0;i<6;i++){
+            box(.22+i*.36,.24,z+4,.27,.65,18,"#3a3740");
+            box(.24+i*.36,.89,z+7,.22,.03,11,["#d9bc87","#c98e78","#a3b5a0"][i%3]);
+          }
+        }
+      };
       if(shelfLayer===undefined) {
         box(0,0,0,w,.15,110,wood);box(0,0,0,.18,h,110,wood);box(w-.18,0,0,.18,h,110,wood);
         for(let level=0;level<4;level++)board(level);
@@ -684,6 +738,16 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
     case "art": {
       const height = art!.height;
       if(product.game){box(0,0,0,w,.2,height,item.color?fabric:metal);break;}
+      if(product.id==='team-scarf'){
+        box(0,0,16,w,.16,14,fabric);for(let x=.12;x<w;x+=.44)box(x,.16,16,.14,.03,14,"#dec697");break;
+      }
+      if(product.id==='match-board'||product.id==='film-frame'){
+        box(0,0,0,w,.2,height,wood);box(.1,.2,3,w-.2,.03,height-6,fabric);
+        if(product.id==='match-board'){
+          for(const [x,z] of [[.19,9],[.9,25],[.44,39]]){box(x,.24,z,.6,.03,9,"#f3deb5");box(x+.28,.28,z+7,.06,.04,2,"#9d5e4d");}
+        }else{box(.25,.25,12,w-.5,.03,23,"#e4bb79");box(.22,.25,height-11,w-.44,.04,3,"#e8d9bf");}
+        break;
+      }
       box(0, 0, 0, w, 0.2, height, metal);
       face(
         [
@@ -697,7 +761,16 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
       break;
     }
     case "record":
-      box(0.1, 0.1, 0, w - 0.2, h - 0.2, 30, wood);
+      if(product.id==='studio-speaker'){
+        box(.16,.2,0,1.55,1.25,52,fabric);
+        for(const z of [7,32])box(.38,1.46,z,1.08,.06,14,"#25272d");
+        break;
+      }
+      if(product.id==='film-projector'){
+        box(.2,.2,0,1.55,1.4,24,fabric);box(.45,1.5,6,.6,.35,12,"#252735");box(.54,1.82,8,.44,.08,8,"#aac0d2");
+        break;
+      }
+      box(0.1, 0.1, 0, w - 0.2, h - 0.2, 30, product.id==='record-gold'||product.id==='record-copper'?fabric:wood);
       box(0, 0, 30, w, h, 7, tint("#927388", 22));
       for (let i = 0; i < 24; i++) {
         const angle = item.on ? motion?.recordAngle ?? 0 : 0,

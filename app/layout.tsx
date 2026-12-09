@@ -31,9 +31,9 @@ import "./progress.css";
 import "./progress-graph.css";
 import "./shop.css";
 export const metadata: Metadata = {
-  title: "tiny me — твоё тихое место",
+  title: "TinyMe — комната по интересам",
   description:
-    "Личная пиксельная комната, любимая музыка и немного времени для себя.",
+    "Собери любимые фильмы и музыку в пиксельной комнате. Поделись своей полкой и познакомься с людьми по интересам.",
 };
 export default function Layout({
   children,
