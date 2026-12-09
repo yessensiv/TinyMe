@@ -15,7 +15,7 @@ export function progressGraph(state:Progress,context:GraphContext={},limit=50) {
     const xp=skillXp(state,skill.id),level=levelProgress(xp).level;
     const events=state.completions.filter(e=>e.skillId===skill.id);
     all.push({id:skillNodeId(skill.id),kind:'skill',skillId:skill.id,title:skill.name,color:skill.color,xp,level,at:events.at(-1)?.at??'',description:skill.archived?'Навык в архиве. История сохранена.':'Опыт складывается из выполненных задач этого навыка.',radius:25});
-    const skillGoals=state.goals?.filter(g=>g.skillId===skill.id)??[];
+    const skillGoals=state.goals?.filter(g=>(g.earnedSkillId ?? g.skillId)===skill.id)??[];
     for(const goal of skillGoals) {
       all.push({id:`goal:${goal.id}`,kind:'goal',skillId:skill.id,title:goal.title,color:skill.color,xp:0,at:goal.completedAt??goal.createdAt,description:goal.description,radius:19,status:goal.completedAt?'Завершена':'В работе'});
       links.push({source:goal.parentId?`goal:${goal.parentId}`:skillNodeId(skill.id),target:`goal:${goal.id}`});
