@@ -97,7 +97,7 @@ export async function loadCloudCommunity(owner: string | null): Promise<Communit
     products,
     profiles:profiles.map(p=>({id:value(p,'user_id'),name:value(p,'name'),bio:value(p,'bio'),public:!!p.is_public})),
     reviews:reviews.map(r=>({id:value(r,'id'),productId:value(r,'product_id'),userId:value(r,'user_id'),name:value(r,'author_name'),rating:Number(r.rating),text:value(r,'body'),createdAt:value(r,'created_at')})),
-    comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),name:value(r,'author_name'),parentId:value(r,'parent_id')||undefined,likes:likesByComment.get(value(r,'id')),text:value(r,'body'),createdAt:value(r,'created_at')})),
+    comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),name:value(r,'author_name'),parentId:value(r,'parent_id')||undefined,likes:likesByComment.get(value(r,'id')),pinned:!!r.pinned,authorHeart:!!r.authorHeart,text:value(r,'body'),createdAt:value(r,'created_at')})),
     likes:likes.map(r=>({reviewId:value(r,'review_id'),userId:value(r,'user_id')})),
     selections:selections.map(r=>({id:value(r,'id'),userId:value(r,'user_id'),title:value(r,'title'),description:value(r,'description'),public:!!r.is_public,productIds:productsBySelection.get(value(r,'id'))??[]})),
     cart:cart.map(r=>({userId:value(r,'user_id'),productId:value(r,'product_id'),quantity:Number(r.quantity)})),
@@ -155,6 +155,7 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
     case 'deleteReview':result=await client.from('product_reviews').delete().eq('id',action.id).eq('user_id',user_id);break;
     case 'comment':result=await client.from('review_comments').insert({id:action.id,user_id,review_id:action.reviewId,parent_id:action.parentId,body:action.text.trim()}).select('id').single();break;
     case 'commentLike':result=action.active?await client.from('review_comment_likes').upsert({user_id,comment_id:action.commentId},{ignoreDuplicates:true}):await client.from('review_comment_likes').delete().eq('comment_id',action.commentId).eq('user_id',user_id);break;
+    case 'authorComment':result=await client.rpc('mark_author_comment',{p_source:'review',p_thread:action.reviewId,p_comment:action.commentId,p_mark:action.mark,p_active:action.active});break;
     case 'deleteComment':result=await client.from('review_comments').delete().eq('id',action.id).eq('user_id',user_id);break;
     case 'like':result=action.active?await client.from('review_likes').upsert({user_id,review_id:action.reviewId},{ignoreDuplicates:true}):await client.from('review_likes').delete().eq('review_id',action.reviewId).eq('user_id',user_id);break;
     case 'selection':result=await client.rpc('save_product_selection',{p_id:action.selection.id,p_title:action.selection.title,p_description:action.selection.description,p_public:action.selection.public,p_products:action.selection.productIds});break;

@@ -145,9 +145,10 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
       </details>}
       <span><MessageCircle size={16}/>Ответы · {comments.length}</span>{!readOnly&&r.userId===model.actor?.id&&<button type="button" disabled={model.busy} onClick={()=>{if(confirm('Удалить отзыв и комментарии к нему?'))void model.act({type:'deleteReview',id:r.id});}}><Trash2 size={15}/>Удалить отзыв</button>}</div>
     <CommentThread key={r.id} viewer={model.actor?.id} readOnly={readOnly} busy={model.busy}
+      ownerId={r.userId} ownerName={r.name} onAuthorAction={action=>void model.act({...action,reviewId:r.id})}
       comments={comments.sort((a,b) => a.createdAt.localeCompare(b.createdAt)).map(c => ({
         id:c.id, author:c.userId, name:visibleProfile(model,c.userId)?.name || c.name || author(model,c.userId),
-        body:c.text, created:c.createdAt, parentId:c.parentId, publicProfile:!!visibleProfile(model,c.userId)?.public,
+        body:c.text, created:c.createdAt, parentId:c.parentId, pinned:c.pinned, authorHeart:c.authorHeart, publicProfile:!!visibleProfile(model,c.userId)?.public,
         likeCount:c.likes?.length ?? 0, likedByMe:!!model.actor && !!c.likes?.includes(model.actor.id),
       }))}
       onPost={(text,parentId) => model.act({type:'comment',id:browserId(),reviewId:r.id,text,parentId})}

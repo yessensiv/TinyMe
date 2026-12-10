@@ -62,7 +62,9 @@ export async function discoverInterests(): Promise<
 export async function changeShelf(action: ShelfAction): Promise<number> {
   let amount: number;
   if (communityCloud)
-    amount = await cloud('interest_change', { p_action: action });
+    amount = action.type === 'authorComment'
+      ? await cloud('mark_author_comment', {p_source:'shelf', p_thread:action.entry, p_comment:action.commentId, p_mark:action.mark, p_active:action.active})
+      : await cloud('interest_change', { p_action: action });
   else {
     const commit = () => {
       const store = localShelves();

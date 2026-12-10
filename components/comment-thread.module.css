@@ -29,3 +29,8 @@
 .branch { margin-left:20px; padding-left:12px; border-inline-start:1px solid var(--rule); }
 .branch .avatar { width:26px; height:26px; font-size:14px; }
 .branch .comment { grid-template-columns:26px minmax(0,1fr); }
+.pinned,.authorHeart { display:inline-flex; align-items:center; gap:5px; font-size:.75rem; font-weight:600; }
+.pinned { display:flex; margin-bottom:5px; color:var(--social-muted,currentColor); }
+.pinned svg { transform:rotate(24deg); }
+.authorHeart { border:1px solid #c677863f; border-radius:99px; padding:3px 8px; }
+.authorHeart svg { color:#d47589; }

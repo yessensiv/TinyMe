@@ -63,6 +63,24 @@ test('targeted replies and reversible comment likes remain scoped to a visible s
   assert.equal(store.responses.length,1);
   assert.equal(store.responses[0].parentId,undefined);
 });
+test('only the shelf owner can replace a pin, give a heart and moderate a thread', () => {
+  const store = blankShelf();
+  store.entries = ['one','two'].map(id => ({...blankEntry('owner',id),title:id,shared:true}));
+  for (const [id, entry, parentId] of [['root','one',undefined],['child','one','root'],['other','two',undefined]] as const)
+    applyShelf(store,'visitor','Гость',{type:'reply',id,entry,parentId,body:id},()=>true);
+  const mark = {type:'authorComment',mark:'pin',active:true,entry:'one',commentId:'root'} as const;
+  assert.throws(()=>applyShelf(store,'visitor','Гость',mark,()=>true));
+  assert.throws(()=>applyShelf(store,'owner','Автор',{...mark,commentId:'other'},()=>true));
+  applyShelf(store,'owner','Автор',mark,()=>true);
+  applyShelf(store,'owner','Автор',{...mark,commentId:'child'},()=>true);
+  applyShelf(store,'owner','Автор',{...mark,commentId:'child',mark:'heart'},()=>true);
+  assert.deepEqual(store.responses.filter(c=>c.pinned).map(c=>c.id),['child']);
+  applyShelf(store,'owner','Автор',{...mark,mark:'remove'},()=>true);
+  const child = store.responses.find(c=>c.id==='child')!;
+  assert.equal(child.authorHeart,true);
+  assert.equal(child.parentId,undefined);
+  assert.equal(store.responses.some(c=>c.id==='root'),false);
+});
 test('visits, likes and replies respect daily caps and repeated operations', () => {
   const store = blankShelf(),
     day = '2026-12-09';
