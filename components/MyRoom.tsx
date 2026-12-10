@@ -812,11 +812,21 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             </>
           )}
           {view === "music" && <MusicLibrary music={music} />}
-          {view==='stats'&&<section className="interest-prizes"><h2>Коллекционные проигрыватели</h2><p>{musicYear} год · {minutesThisYear.toLocaleString('ru-RU')} минут прослушивания</p>
-            {listeningPrizes.map(p=><button className="button secondary" key={p.id} disabled={r.busy||minutesThisYear<p.minutes||r.room.items.some(i=>i.productId===p.id)} onClick={()=>void r.command('music-prize',{id:p.id,minutes:minutesThisYear})}>
-            {p.name} · {r.room.items.some(i=>i.productId===p.id)?'В коллекции':minutesThisYear>=p.minutes?'Получить':p.minutes.toLocaleString('ru-RU')+' минут'}</button>)}</section>}
           {view === "stats" && <MusicStatistics music={music.music} period={period} onPeriod={setPeriod}
-            playing={music.playing} currentId={music.current.id} onPlay={music.play} onBrowse={() => setView("music")} />}
+            playing={music.playing} currentId={music.current.id} onPlay={music.play} onBrowse={() => setView("music")}
+            rewards={<section className="interest-prizes listening-prizes">
+              <header><h2>Музыка с наградой</h2><p>Коллекционные проигрыватели · {musicYear}</p></header>
+              {listeningPrizes.map(p => {
+                const owned = r.room.items.some(i => i.productId === p.id);
+                const ready = minutesThisYear >= p.minutes;
+                return <div className="listening-prize" key={p.id}>
+                  <div><strong>{p.name}</strong><span>{owned ? 'В коллекции' : p.minutes.toLocaleString('ru-RU') + ' минут'}</span></div>
+                  <progress value={Math.min(minutesThisYear, p.minutes)} max={p.minutes} aria-label={p.name + ': прогресс прослушивания'}/>
+                  <button className="button secondary" disabled={r.busy || !ready || owned} onClick={() => void r.command('music-prize', {id:p.id, minutes:minutesThisYear})}>{owned ? 'Получено' : ready ? 'Получить' : 'Ещё ' + (p.minutes - minutesThisYear).toLocaleString('ru-RU') + ' мин'}</button>
+                </div>;
+              })}
+              <p className="listening-prizes-total">За этот год: {minutesThisYear.toLocaleString('ru-RU')} мин с музыкой</p>
+            </section>} />}
           {view === "profile" && <>
             <div className="page-heading"><h1>Мой профиль</h1></div>
             <Link className="button secondary" href="/community">Найти друга</Link>

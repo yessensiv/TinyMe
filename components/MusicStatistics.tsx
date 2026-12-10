@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, CalendarDays, Clock3, Headphones, Music2, Play, Pause, Disc3, ArrowRight } from "lucide-react";
 import type { MusicState } from "@/lib/music-storage";
 import { localDay } from "@/lib/music-storage";
@@ -16,9 +16,10 @@ function dateLabel(key: string, long = false) {
       { day: "numeric", month: long ? "long" : "short" });
 }
 
-export default function MusicStatistics({ music, period, onPeriod, playing, currentId, onPlay, onBrowse }: {
+export default function MusicStatistics({ music, period, onPeriod, playing, currentId, onPlay, onBrowse, rewards }: {
   music: MusicState; period: StatisticsPeriod; onPeriod: (period: StatisticsPeriod) => void;
   playing: boolean; currentId: string; onPlay: (id: string) => void; onBrowse: () => void;
+  rewards?: ReactNode;
 }) {
   const today = localDay();
   const data = useMemo(() => listeningDashboard(music.stats, music.tracks, period, today),
@@ -41,7 +42,7 @@ export default function MusicStatistics({ music, period, onPeriod, playing, curr
   return (
     <div className="music-statistics tabular-nums">
       <div className="page-heading listening-heading">
-        <div><h1>Твой ритм.</h1><p>Любимые треки и время, которое стало твоим.</p></div>
+        <div><span className="listening-eyebrow">МУЗЫКА В ТВОЕЙ КОМНАТЕ</span><h1>Твой ритм</h1><p>Любимые треки, привычки и маленькие открытия.</p></div>
         <div className="listening-period" style={{"--period-index": periods.findIndex(p => p.value === period)} as CSSProperties} role="group" aria-label="Период статистики">
           {periods.map(p => <button key={p.value} aria-pressed={period === p.value}
             onClick={() => { onPeriod(p.value); setSelectedBucket(null); }}>{p.label}</button>)}
@@ -91,7 +92,7 @@ export default function MusicStatistics({ music, period, onPeriod, playing, curr
 
         <section className="listening-surface listening-favorite" data-playing={favoritePlaying} aria-label="Любимый трек периода">
           <header><span><Disc3 aria-hidden="true"/> Твой фаворит</span><span className="listening-favorite-share">{share}% времени</span></header>
-          <div className="listening-record-scene" aria-hidden="true"><div className="listening-record-sleeve"><span>myroom.</span><i/></div><div className="listening-record"><i><Music2/></i></div></div>
+          <div className="listening-record-scene" aria-hidden="true"><div className="listening-record-sleeve"><span>tiny me.</span><i/></div><div className="listening-record"><i><Music2/></i></div></div>
           <div className="listening-favorite-copy"><span>Трек этого периода</span><h2>{favorite?.title ?? "Здесь будет твой любимый трек"}</h2>
             <p>{favorite ? `${listeningTime(favorite.seconds)} вместе · ${favorite.plays} прослушиваний` : "Включи музыку — и история начнётся."}</p>
             {favoriteAvailable ? <button className="button primary" onClick={() => onPlay(favorite.id)}>
@@ -115,7 +116,7 @@ export default function MusicStatistics({ music, period, onPeriod, playing, curr
           <div className="listening-legend"><span>Меньше</span>{[0, .2, .45, .8].map(n => <i key={n} style={{ opacity: n || .07 }}/>)}<span>Больше музыки</span></div>
         </section>
         <section className="listening-surface listening-ranking">
-          <header className="listening-panel-heading"><div><h2>Ближе остальных</h2><p>Треки по времени прослушивания</p></div><span className="listening-count">{data.top.length}</span></header>
+          <header className="listening-panel-heading"><div><h2>Любимые треки</h2><p>Топ-5 по времени прослушивания</p></div><span className="listening-count">{data.top.length}</span></header>
           {data.top.length ? <ol>{data.top.slice(0, 5).map((track, index) => {
             const available = music.tracks.some(t => t.id === track.id);
             const trackShare = data.seconds ? track.seconds / data.seconds * 100 : 0;
@@ -127,6 +128,7 @@ export default function MusicStatistics({ music, period, onPeriod, playing, curr
                 {track.id === currentId && playing ? <Pause/> : <Play/>}</button></li>;
           })}</ol> : <div className="listening-empty"><Headphones aria-hidden="true"/><p>Пока тихо. Включи любимый трек,<br/>а мы сохраним время с ним.</p><button className="button secondary" onClick={onBrowse}>Открыть музыку</button></div>}
         </section>
+        {rewards && <aside className="listening-rewards">{rewards}</aside>}
       </div>
       <p className="footnote listening-footnote">Считаем только фактическое звучание, включая музыку в фоне. Паузы, перемотка и выключенный звук не добавляют время. История хранится на этом устройстве.</p>
     </div>
