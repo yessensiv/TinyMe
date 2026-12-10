@@ -48,6 +48,7 @@ type Props = {
   tracks?: Place[];
   onPlay?: (id: string) => void;
   publicView?: boolean;
+  listed?: boolean;
   onGraph?: (open: boolean) => void;
 };
 const tabs: Tab[] = ['Коллекция', 'Дневник', 'Карта связей'];
@@ -378,6 +379,7 @@ export default function InterestShelf({
   tracks = [],
   onPlay,
   publicView = false,
+  listed = false,
   onGraph,
 }: Props) {
   const own = !publicView && owner === viewer;
@@ -526,7 +528,7 @@ export default function InterestShelf({
       <header className={styles.header}>
         <div>
           <span className={styles.kicker}>
-            {publicView ? 'Публичная комната' : 'Моя комната'}
+            {publicView && listed ? 'Публичная комната' : 'Моя комната'}
           </span>
           <h1>
             {publicView
@@ -561,7 +563,7 @@ export default function InterestShelf({
           />
         </div>
       )}
-      {publicView && (
+      {publicView && listed && (
         <button
           className={styles.profile}
           onClick={async () => {

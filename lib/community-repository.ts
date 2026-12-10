@@ -132,6 +132,17 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
       });
       return next;
     case 'profile':result=await client.from('community_profiles').upsert({user_id,name:action.name.trim(),bio:action.bio.trim(),is_public:action.public}).select('user_id').single();break;
+    case 'profileVisibility': {
+      const profiles = client.from('community_profiles');
+      if (!state.profiles.some(p => p.id === user_id)) {
+        const profile = next.profiles.find(p => p.id === user_id)!;
+        const inserted = await profiles.insert({ user_id, name: profile.name, bio: '', is_public: action.public });
+        if (!inserted.error) return next;
+        if (inserted.error.code !== '23505') throw Error(inserted.error.message);
+      }
+      result = await profiles.update({ is_public: action.public }).eq('user_id', user_id).select('user_id').single();
+      break;
+    }
     case 'cart':result=action.quantity?await client.from('shopping_cart').upsert({user_id,product_id:action.productId,quantity:action.quantity}).select('product_id').single():await client.from('shopping_cart').delete().eq('user_id',user_id).eq('product_id',action.productId);break;
     case 'favorite':result=action.active?await client.from('product_favorites').upsert({user_id,product_id:action.productId},{ignoreDuplicates:true}):await client.from('product_favorites').delete().eq('user_id',user_id).eq('product_id',action.productId);break;
     case 'review':result=await client.from('product_reviews').upsert({id:action.id,user_id,product_id:action.productId,rating:action.rating,body:action.text.trim()},{onConflict:'user_id,product_id'}).select('id').single();break;

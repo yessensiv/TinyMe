@@ -6,6 +6,15 @@ import { workshopStorageKey } from '../domain/workshop-catalog';
 import type { WorkshopItem } from '../domain/workshop';
 const alice:Actor={id:'alice',name:'Alice',admin:false},bob:Actor={id:'bob',name:'Bob',admin:false};
 const admin:Actor={id:'admin',name:'Admin',admin:true};
+test('visibility creates a first profile and preserves edited details when hiding it', () => {
+  const first = act(initialCommunity(), alice, { type: 'profileVisibility', public: true });
+  assert.deepEqual(first.profiles, [{ id: alice.id, name: alice.name, bio: '', public: true }]);
+  const edited = act(first, alice, { type: 'profile', name: 'Алия', bio: 'Кино', public: true });
+  const both = act(edited, bob, { type: 'profileVisibility', public: true });
+  const hidden = act(both, alice, { type: 'profileVisibility', public: false });
+  assert.deepEqual(hidden.profiles.find(p => p.id === alice.id), { id: alice.id, name: 'Алия', bio: 'Кино', public: false });
+  assert.equal(hidden.profiles.find(p => p.id === bob.id)?.public, true);
+});
 const review=(s:CommunityState)=>act(s,alice,{type:'review',id:'review-one',productId:'desk-oak',rating:4,text:'Great desk'});
 test('one review per product and author, edits preserve the review id and recompute the rating',()=>{
   const original=initialCommunity();let s=review(original);

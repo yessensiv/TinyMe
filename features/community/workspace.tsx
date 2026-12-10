@@ -167,6 +167,19 @@ function Templates({ model, onChoose }: {
 }) {
     return <section className={ui.templateSection} id="selection-templates"><div className={ui.sectionTitle}><h2>Готовые шаблоны</h2><p>Возьми готовый набор вещей и измени его под свою комнату.</p></div><div className={ui.templateGrid}>{selectionTemplates(model.state.products).map(template => <article className={ui.templateCard} key={template.title}><div className={ui.templateArt}>{selectionProducts(model.state, template.productIds).map(p => <FurniturePreview key={p.id} product={p}/>)}</div><h3>{template.title}</h3><p>{template.description}</p>{model.actor ? <button className={base.quiet} type="button" onClick={() => onChoose(template)}><Plus size={15}/>Взять за основу</button> : <Link className={base.quiet} href={{ pathname: '/login', query: { next: '/community' } }}>Войти и создать</Link>}</article>)}</div></section>;
 }
+function ProfileVisibility({ model }: { model: CommunityModel }) {
+  const actor = model.actor;
+  if (!actor) return null;
+  const visible = model.state.profiles.some(p => p.id === actor.id && p.public);
+  return <button type="button" role="switch" aria-checked={visible} disabled={model.busy}
+    aria-label="Показывать мой профиль" aria-describedby="profile-visibility-hint" className={ui.visibilitySwitch}
+    onClick={() => void model.act({ type: 'profileVisibility', public: !visible })}>
+    <span className={ui.switchTrack} aria-hidden="true" />
+    <span><strong>Показывать мой профиль</strong>
+      <small id="profile-visibility-hint">{visible ? 'Ты в списке участников. Твою комнату можно посетить.' : 'Профиль скрыт. Включи, чтобы другие могли найти тебя и зайти в комнату.'}</small>
+    </span>
+  </button>;
+}
 export function CommunityPage({ model }: { model: CommunityModel }) {
   const [tab, setTab] = useState<'selections' | 'people'>('people');
   const [query, setQuery] = useState('');
@@ -222,6 +235,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
       <span>{created.public ? 'Подборка опубликована.' : 'Подборка сохранена в «Моих подборках».'}</span>
       <Link href={path('/collections', created.id)}>Открыть подборку</Link>
     </div>}
+    {viewingPeople && <ProfileVisibility model={model} />}
     <section className={ui.contentSection} aria-label={viewingPeople ? 'Участники' : 'Подборки участников'}>
       {viewingPeople ? profiles.length > 0 ? <div className={ui.peopleGrid}>
         {profiles.map(profile => <Link href={path('/profiles', profile.id)} key={profile.id} className={ui.personCard}>
@@ -270,10 +284,10 @@ export function ProfilePage({ model, id, renderReview }: {
     function remove(selection: Selection) { if (window.confirm(`Удалить подборку «${selection.title}»? Вещи останутся в каталоге.`))
         void model.act({ type: 'deleteSelection', id: selection.id }); }
     return <>{own && preview && <div className={ui.previewBanner}><Eye size={18}/><span>{profile?.public ? 'Так выглядит твой публичный профиль.' : 'Профиль скрыт. Другие пользователи пока не могут его открыть.'}</span><button type="button" className={base.quiet} onClick={() => setPreview(false)}>Вернуться к управлению</button></div>}
-    <section className={ui.profileHero}><span className={base.bigAvatar}>{name.slice(0, 1)}</span><div className={ui.profileInfo}><span className={base.eyebrow}>{own && !preview ? 'МОЁ МЕСТО В TINYME' : 'ПРОФИЛЬ TINYME'}</span><h1>{name}</h1><p>{profile?.bio || (own && !preview ? 'Добавь пару слов о себе — пусть профиль станет твоим.' : 'Маленькие детали большого уюта.')}</p><span className={ui.visibilityBadge}>{profile?.public ? <Globe size={14}/> : <LockKeyhole size={14}/>}{profile?.public ? 'Публичный профиль' : 'Профиль скрыт'}</span></div>
+    <section className={ui.profileHero}><span className={base.bigAvatar}>{name.slice(0, 1)}</span><div className={ui.profileInfo}><span className={base.eyebrow}>{own && !preview ? 'МОЁ МЕСТО В TINYME' : 'ПРОФИЛЬ TINYME'}</span><h1>{name}</h1><p>{profile?.bio || (own && !preview ? 'Добавь пару слов о себе — пусть профиль станет твоим.' : 'Маленькие детали большого уюта.')}</p>{own && !preview ? <ProfileVisibility model={model} /> : <span className={ui.visibilityBadge}>{profile?.public ? <Globe size={14}/> : <LockKeyhole size={14}/>}{profile?.public ? 'Публичный профиль' : 'Профиль скрыт'}</span>}</div>
       {own && !preview && <div className={ui.profileButtons}><button className={base.primary} onClick={() => setEditing(true)}><Pencil size={16}/>Редактировать</button><button className={base.quiet} onClick={() => setPreview(true)}><Eye size={16}/>Публичный вид</button><SignOutButton className={ui.textButton}/></div>}
     </section>
-    {(!preview || profile?.public) && <><InterestShelf key={id} publicView owner={id} viewer={model.actor?.id??''}/><div className={ui.communityToolbar}><div className={ui.tabs} aria-label="Содержимое профиля"><button type="button" aria-pressed={tab === 'selections'} onClick={() => setTab('selections')}><Layers size={17}/>{own && !preview ? 'Мои подборки' : 'Подборки'} <span>{selections.length}</span></button><button type="button" aria-pressed={tab === 'reviews'} onClick={() => setTab('reviews')}><MessageCircle size={17}/>Отзывы <span>{reviews.length}</span></button></div>{own && !preview && <button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Новая подборка</button>}</div>
+    {(!preview || profile?.public) && <><InterestShelf key={id} publicView listed={!!profile?.public} owner={id} viewer={model.actor?.id??''}/><div className={ui.communityToolbar}><div className={ui.tabs} aria-label="Содержимое профиля"><button type="button" aria-pressed={tab === 'selections'} onClick={() => setTab('selections')}><Layers size={17}/>{own && !preview ? 'Мои подборки' : 'Подборки'} <span>{selections.length}</span></button><button type="button" aria-pressed={tab === 'reviews'} onClick={() => setTab('reviews')}><MessageCircle size={17}/>Отзывы <span>{reviews.length}</span></button></div>{own && !preview && <button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Новая подборка</button>}</div>
       <section className={ui.contentSection}>{tab === 'selections' ? <><SelectionCards model={model} selections={selections} onEdit={own && !preview ? existing => setEditor({ existing }) : undefined} onDelete={own && !preview ? remove : undefined}/>{!selections.length && <EmptyState title={own && !preview ? 'Сохрани свою первую идею' : 'Публичных подборок пока нет'} text={own && !preview ? 'Собери вещи для будущей комнаты или начни с готового шаблона.' : 'Здесь появятся подборки, которыми автор захочет поделиться.'}>{own && !preview && <><button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Создать подборку</button><Link className={base.quiet} href="/catalog">Выбрать вещи</Link></>}</EmptyState>}</> : <>{reviews.map(r => <div key={r.id}>{renderReview(r, preview)}</div>)}{!reviews.length && <EmptyState title="Отзывов пока нет" text={own && !preview ? 'Расскажи о любимой вещи — твой опыт поможет другим.' : 'Здесь появятся впечатления автора о вещах.'}><Link className={base.primary} href="/catalog">Посмотреть каталог</Link></EmptyState>}</>}</section>
       {own && !preview && tab === 'selections' && !selections.length && <Templates model={model} onChoose={seed => setEditor({ seed })}/>}</>}
     {editing && own && <ProfileEditor model={model} onClose={() => setEditing(false)}/>}

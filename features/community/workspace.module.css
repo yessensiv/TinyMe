@@ -143,6 +143,22 @@
 .personCard p { color: var(--social-muted); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .profileHero { display: flex; align-items: center; gap: 24px; margin: 24px 0; padding: 28px; background: linear-gradient(110deg, #c4a48714, transparent 70%), var(--social-card); border: 1px solid var(--social-line); border-radius: 22px; }
 .profileInfo { flex: 1; min-width: 0; }
+.visibilitySwitch {
+  display: inline-flex; align-items: center; gap: 13px; max-width: 100%;
+  padding: 10px 14px; border: 1px solid var(--social-line); border-radius: 12px;
+  background: var(--social-card); color: var(--social-text); text-align: start;
+}
+.communityToolbar + .visibilitySwitch { margin-top: 16px; }
+.visibilitySwitch strong, .visibilitySwitch small { display: block; }
+.visibilitySwitch small { margin-top: 3px; }
+.switchTrack {
+  display: flex; align-items: center; flex: 0 0 36px; height: 22px; padding: 3px;
+  color: var(--social-muted); border: 1px solid currentColor; border-radius: 12px;
+}
+.switchTrack::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: currentColor; }
+.visibilitySwitch[aria-checked=true] .switchTrack {
+  justify-content: flex-end; background: var(--social-text); color: var(--social-card); border-color: var(--social-text);
+}
 .profileInfo h1 { font-size: 34px; margin: 8px 0; letter-spacing: -1px; overflow-wrap: anywhere; }
 .profileInfo p { color: var(--social-muted); line-height: 1.6; margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profileButtons { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }

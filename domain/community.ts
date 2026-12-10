@@ -16,6 +16,7 @@ export type CommunityAction =
   | { type: 'product'; product: ShopProduct }
   | { type: 'archive'; productId: string }
   | { type: 'profile'; name: string; bio: string; public: boolean }
+  | { type: 'profileVisibility'; public: boolean }
   | { type: 'cart'; productId: string; quantity: number }
   | { type: 'favorite'; productId: string; active: boolean }
   | { type: 'review'; id: string; productId: string; rating: number; text: string }
@@ -51,6 +52,13 @@ export function applyCommunityAction(state: CommunityState, actor: Actor | null,
   } else if(action.type==='profile') {
     const profile={id:actor.id,name:text(action.name,50,2),bio:text(action.bio,500,0),public:action.public};
     s.profiles=[...s.profiles.filter(p=>p.id!==actor.id),profile];
+  } else if(action.type==='profileVisibility') {
+    const profile = s.profiles.find(p => p.id === actor.id);
+    if (profile) profile.public = action.public;
+    else {
+      const name = actor.name.trim().slice(0, 50);
+      s.profiles.push({ id: actor.id, name: name.length >= 2 ? name : 'Участник', bio: '', public: action.public });
+    }
   } else if(action.type==='cart') {
     if(!Number.isInteger(action.quantity)||action.quantity<0||action.quantity>99)throw Error('Количество: от 0 до 99.');
     if(action.quantity)product(action.productId);
