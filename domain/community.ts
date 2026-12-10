@@ -1,4 +1,4 @@
-import { catalog, type Product } from './model';
+import { catalog, productKinds, type Product } from './model';
 import { moderateComments, type AuthorAction, type AuthorMarks } from './comment-moderation';
 import { normalizeProfileDetails, type ProfileDetails } from './social-profile';
 
@@ -38,7 +38,7 @@ export function initialCommunity(): CommunityState {
 const text = (value: string, max: number, min = 1) => { if (typeof value !== 'string' || value.trim().length < min || value.length > max) throw Error(`Текст должен содержать от ${min} до ${max} символов.`); return value.trim(); };
 export function validateShopProduct(p: ShopProduct) {
   text(p.id,150); text(p.name,100); text(p.description,2000,0); text(p.category,60);
-  if (!Number.isInteger(p.price) || p.price<0 || p.price>1000000 || !Number.isInteger(p.w) || p.w<1 || p.w>24 || !Number.isInteger(p.h) || p.h<1 || p.h>16 || !/^#[0-9a-f]{6}$/i.test(p.color) || !['floor','rug','wall'].includes(p.surface) || !['desk','chair','bed','lamp','plant','rug','shelf','art','sofa','record','armchair','coffee-table','dresser','ottoman','vase','books','collectible'].includes(p.kind)) throw Error('Проверьте цену, размеры, цвет и форму товара.');
+  if (!Number.isInteger(p.price) || p.price<0 || p.price>1000000 || !Number.isInteger(p.w) || p.w<1 || p.w>24 || !Number.isInteger(p.h) || p.h<1 || p.h>16 || !/^#[0-9a-f]{6}$/i.test(p.color) || !['floor','rug','wall'].includes(p.surface) || !productKinds.includes(p.kind)) throw Error('Проверьте цену, размеры, цвет и форму товара.');
   if (p.image && (p.image.length>670000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(p.image))) throw Error('Некорректное изображение.');
 }
 /** Local prototype rules. Cloud authorization is enforced independently by RLS. */

@@ -108,7 +108,7 @@ export function migrateStudio(raw: string | null): Studio {
     });
   }
   return {
-    interestCatalogVersion:1,
+    interestCatalogVersion:2,
     version: 2,
     categories,
     collections,
@@ -136,12 +136,16 @@ export function readStudio(storage: Pick<Storage, 'getItem'>): Studio {
     !Array.isArray(data.collections)
   )
     throw Error('Повреждён каталог мастерской');
-  if(!data.interestCatalogVersion) {
+  if ((data.interestCatalogVersion ?? 0) < 2) {
     const seed=migrateStudio(null);
-    const added=seed.items.filter(i=>interestTags[i.id]&&!data.items.some(old=>old.id===i.id));
+    const modelIds = new Set(['piano-nocturne', 'aquarium-lagoon', 'clock-pendulum']);
+    const added = seed.items.filter(item =>
+      (modelIds.has(item.id) || (!data.interestCatalogVersion && interestTags[item.id])) &&
+      !data.items.some(existing => existing.id === item.id),
+    );
     data.items.push(...added);
     data.categories.push(...seed.categories.filter(c=>added.some(i=>i.categoryId===c.id)&&!data.categories.some(old=>old.id===c.id)));
-    data.interestCatalogVersion=1;
+    data.interestCatalogVersion=2;
   }
   return data;
 }

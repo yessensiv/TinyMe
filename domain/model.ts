@@ -3,24 +3,12 @@ import type { Appearance } from './appearance';
 import { validWorkshopImage } from './workshop';
 import { furnishStudio } from './studio-layout';
 import {gamingCollection,type Game} from './gaming-collection';
-export type Kind =
-  | "desk"
-  | "chair"
-  | "bed"
-  | "lamp"
-  | "plant"
-  | "rug"
-  | "shelf"
-  | "art"
-  | "sofa"
-  | "record"
-  | "armchair"
-  | "coffee-table"
-  | "dresser"
-  | "ottoman"
-  | "vase"
-  | "books"
-  | "collectible";
+export const productKinds = [
+  'desk', 'chair', 'bed', 'lamp', 'plant', 'rug', 'shelf', 'art', 'sofa', 'record',
+  'armchair', 'coffee-table', 'dresser', 'ottoman', 'vase', 'books', 'collectible',
+  'piano', 'aquarium', 'pendulum-clock',
+] as const;
+export type Kind = typeof productKinds[number];
 export type Product = {
   image?: string;
   id: string;
@@ -167,6 +155,9 @@ export const catalog: Product[] = [
     "#d6b88b",
     "floor",
   ],
+  ["piano-nocturne", "Пианино «Ноктюрн»", "Мебель", 55, 4, 2, "piano", "#664956", "floor"],
+  ["aquarium-lagoon", "Аквариум «Лагуна»", "Декор", 36, 3, 2, "aquarium", "#588e90", "floor"],
+  ["clock-pendulum", "Часы «Маятник»", "Декор", 32, 2, 1, "pendulum-clock", "#97704f", "floor"],
 ].map(
   ([id, name, category, price, w, h, kind, color, surface]) =>
     ({ id, name, category, price, w, h, kind, color, surface }) as Product,
@@ -353,7 +344,7 @@ export function productOf(item: Item) {
     && typeof custom.name === 'string' && custom.name.length <= 100 && typeof custom.category === 'string'
     && Number.isInteger(custom.w) && custom.w >= 1 && custom.w <= 12 && Number.isInteger(custom.h) && custom.h >= 1 && custom.h <= 8
     && Number.isInteger(custom.price) && custom.price >= 0 && custom.price <= 1000000
-    && ['plant','lamp','shelf','armchair','sofa','vase','bed','desk','chair','collectible','art','record','books','rug','dresser','ottoman','coffee-table'].includes(custom.kind)
+    && productKinds.includes(custom.kind)
     && ['floor','wall','rug'].includes(custom.surface) && /^#[0-9a-f]{6}$/i.test(custom.color)
     && (custom.image === undefined || validWorkshopImage(custom.image))) return custom;
   const p = catalog.find((p) => p.id === item.productId);

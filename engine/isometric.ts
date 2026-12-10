@@ -448,6 +448,70 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
   polygon(g, shadow, "#06091875");
   g.restore(); }
   switch (product.kind) {
+    case "piano": {
+      const ivory = "#efe3ca", ebony = "#302b35", brass = "#c9a164";
+      box(.04*w,.08*h,0,.92*w,.42*h,73,fabric);
+      box(.01*w,.05*h,73,.98*w,.49*h,3,tint(product.color,9));
+      for (const x of [.04, .90]) {
+        box(x*w,.45*h,0,.06*w,.44*h,4,fabric);
+        box(x*w,.75*h,4,.06*w,.12*h,36,fabric);
+      }
+      box(.04*w,.46*h,38,.92*w,.44*h,5,fabric);
+      const keyWidth = .82*w/21;
+      for (let key=0; key<21; key++) {
+        const x = .09*w + key*keyWidth;
+        box(x,.52*h,43,keyWidth*.94,.35*h,2,ivory);
+      }
+      for (let key=0; key<20; key++) {
+        if (key%7===2 || key%7===6) continue;
+        box(.09*w+(key+.68)*keyWidth,.52*h,45,keyWidth*.58,.20*h,2,ebony);
+      }
+      for (const x of [.43,.50,.57]) box(x*w,.50*h,2,.035*w,.21*h,2,brass);
+      break;
+    }
+    case "aquarium": {
+      box(.10*w,.12*h,0,.80*w,.76*h,25,"#65574c");
+      box(.02*w,.04*h,25,.96*w,.92*h,4,metal);
+      box(.04*w,.06*h,29,.92*w,.88*h,5,"#bea77e");
+      box(.04*w,.06*h,34,.92*w,.88*h,30,fabric);
+      // Paint the scene on the visible glass; the back of the tank stays opaque.
+      if (transform(w,h,0)[0] > transform(0,h,0)[0] ) {
+        const front = .943*h;
+        const glass = (outline: [number,number][], color: string) =>
+          face(outline.map(([x,z]):V=>[x*w,front,z]),color);
+        for (const x of [.15,.22,.79]) {
+          glass([[x,34],[x-.04,45],[x-.02,53],[x+.02,45],[x+.03,34]],"#426d61");
+        }
+        for (const [x,z] of [[.39,49],[.64,55]]) {
+          glass([[x-.08,z],[x,z+3],[x+.07,z],[x,z-3]],"#f1b366");
+          glass([[x-.07,z],[x-.12,z+3],[x-.12,z-3]],"#da8557");
+        }
+      }
+      box(.02*w,.04*h,64,.96*w,.92*h,3,metal);
+      box(.07*w,.10*h,67,.86*w,.80*h,.6,tint(product.color,25));
+      break;
+    }
+    case "pendulum-clock": {
+      const brass = "#ceaa65", front = .82*h;
+      box(.05*w,.03*h,0,.90*w,.94*h,8,fabric);
+      box(.15*w,.14*h,8,.70*w,.68*h,88,fabric);
+      box(.10*w,.09*h,96,.80*w,.78*h,7,tint(product.color,8));
+      box(.17*w,.15*h,103,.66*w,.66*h,5,fabric);
+      if (transform(w,h,0)[0] > transform(0,h,0)[0]) {
+        box(.27*w,front,16,.46*w,.015*h,44,"#473c3b");
+        box(.485*w,front+.02*h,30,.03*w,.02*h,28,brass);
+        const dial = (z:number, rx:number, rz:number, color:string) =>
+          face(Array.from({length:20},(_,i):V => {
+            const angle=i*Math.PI/10;
+            return [(0.5+rx*Math.cos(angle))*w,.87*h,z+rz*Math.sin(angle)];
+          }),color);
+        dial(28,.13,6,brass);
+        dial(78,.27,13,brass);
+        dial(78,.23,11,"#f0dfb8");
+        face([[.48*w,.88*h,78],[.49*w,.88*h,86],[.52*w,.88*h,78],[.64*w,.88*h,81],[.52*w,.88*h,76]],metal);
+      }
+      break;
+    }
     case "books":
       if(product.id==='retro-console'){
         box(.1,.15,0,1.53,1,7,fabric);box(.27,.31,7,.98,.27,12,"#64677a");

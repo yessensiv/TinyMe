@@ -2,7 +2,7 @@ import { dimensions, productOf, decorHeight, type Item, type Kind, type WorldIte
 export type Vec3 = [number, number, number];
 export const LIGHT_UNIT = 24;
 export const SUN_TRAVEL: [number, number] = [-.035, .055];
-export const furnitureHeight: Record<Kind, number> = { desk:65, chair:73, bed:53, sofa:66, plant:80, lamp:103, rug:2, shelf:110, art:175, record:39, armchair:70, 'coffee-table':31, dresser:63, ottoman:28, vase:72, books:12, collectible:29 };
+export const furnitureHeight: Record<Kind, number> = { desk:65, chair:73, bed:53, sofa:66, plant:80, lamp:103, rug:2, shelf:110, art:175, record:39, armchair:70, 'coffee-table':31, dresser:63, ottoman:28, vase:72, books:12, collectible:29, piano:76, aquarium:67, 'pendulum-clock':108 };
 export type LightSource = { id:string; position:Vec3; color:Vec3; power:number; kind:'lamp'|'screen' };
 export type Blocker = { id:string; min:Vec3; max:Vec3 };
 export type RoomLight = { daylight:number; overcast:boolean; sources:LightSource[]; blockers:Blocker[] };

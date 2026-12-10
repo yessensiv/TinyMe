@@ -193,6 +193,29 @@ test('cloud game state belongs to each account and purchases use the published p
     assert.equal(hidden.responses.length,0);
     await db.exec('reset role');
     const privateFile = other + '/test-audio';
+    const repairModels = await readFile(new URL('../supabase/migrations/20261210130500_repair_catalog_models.sql', import.meta.url), 'utf8');
+    await db.exec(repairModels);
+    const modelRevision = (await db.query("select revision from studio_catalog_state where scope='editor'")).rows;
+    await db.exec(repairModels);
+    assert.deepEqual((await db.query("select revision from studio_catalog_state where scope='editor'")).rows, modelRevision);
+    for (const scope of ['editor', 'storefront']) {
+      const shapes = await db.query<{id:string; kind:string}>(
+        "select i->>'id' as id, i->>'kind' as kind from studio_catalog_state,jsonb_array_elements(payload->'items') i where scope=$1",
+        [scope],
+      );
+      const kinds = new Map(shapes.rows.map(i => [i.id, i.kind]));
+      assert.equal(kinds.get('plant-monstera'), 'plant');
+      assert.equal(kinds.get('piano-nocturne'), 'piano');
+      assert.equal(kinds.get('aquarium-lagoon'), 'aquarium');
+      assert.equal(kinds.get('clock-pendulum'), 'pendulum-clock');
+    }
+    await login(other);
+    const withClock = await command('purchase', {productId:'clock-pendulum', price:32});
+    const clock = withClock.items.find(i => i.productId === 'clock-pendulum')!;
+    assert.equal(clock.workshopProduct?.kind, 'pendulum-clock');
+    await command('place', {id:clock.id, revision:withClock.revision, x:5, y:8, rotation:90});
+    assert.equal((await bootstrap()).items.find(i => i.id === clock.id)?.rotation, 90);
+    await db.exec('reset role');
     await db.query("insert into storage.objects values ('myroom-music',$1)", [privateFile]);
     await login(owner);
     const files = await db.query('select studio_user_removal_files($1) as names', [other]);
