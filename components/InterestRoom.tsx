@@ -10,7 +10,9 @@ const spectrum = new Float32Array(32);
 export default function InterestRoom({
   items,
   select,
+  appearance,
 }: {
+  appearance?: import('@/domain/appearance').Appearance;
   items: Item[];
   select: (id: string) => void;
 }) {
@@ -28,6 +30,7 @@ export default function InterestRoom({
       draft={null}
       zoom={1}
       items={items}
+      appearance={appearance}
       accentLights={defaultAccentLights}
       season="summer"
       snowIntensity={0}

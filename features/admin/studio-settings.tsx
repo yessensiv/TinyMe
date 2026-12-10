@@ -1,4 +1,5 @@
 'use client';
+import { defaultRewards } from '@/domain/interests';
 import { Download, GripVertical, Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { exportCatalog, importCatalog } from '@/domain/studio-transfer';
@@ -75,10 +76,23 @@ export function Settings({ data, save }: { data: Studio; save: Save }) {
           >
             <section id="economy" className={css.settingPanel}>
               <h2>Экономика</h2>
+              <h3>Монеты за действия</h3>
+              <p>Укажи количество монет за одно действие. Значение 0 отключает награду.</p>
+              {([
+                ['visit', 'Посещение чужого профиля'],
+                ['like', 'Лайк чужой записи'],
+                ['reply', 'Комментарий к чужой записи'],
+                ['save', 'Первая новая запись коллекции за день'],
+              ] as const).map(([key, label]) => (
+                <label key={key}>{label}
+                  <input type="number" min={0} max={1000000} required step={1}
+                    value={v.socialRewards?.[key] ?? defaultRewards[key]}
+                    onChange={e => set({ ...v, socialRewards: { ...v.socialRewards, [key]: Number(e.target.value) } })} />
+                </label>
+              ))}
               {(
                 [
                   ['startingCoins', 'Стартовые монеты'],
-                  ['reward', 'Монет за минуту активности'],
                   ['newDays', 'Дней в новинках'],
                 ] as const
               ).map(([k, n]) => (
@@ -88,9 +102,7 @@ export function Settings({ data, save }: { data: Studio; save: Save }) {
                     <small>
                       {k === 'startingCoins'
                         ? 'Баланс новой комнаты'
-                        : k === 'reward'
-                          ? 'Начисление за активную минуту'
-                          : 'Срок отметки «Новинка»'}
+                        : 'Срок отметки «Новинка»'}
                     </small>
                   </span>
                   <span className={css.stepper}>

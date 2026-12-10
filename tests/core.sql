@@ -9,7 +9,7 @@ begin
  op:=gen_random_uuid();begin perform public.room_command(op,'purchase','{"productId":"plant-monstera","price":10}');raise exception 'expected insufficient funds';exception when others then if sqlerrm<>'INSUFFICIENT_FUNDS' then raise;end if;end;
  perform public.activity(gen_random_uuid(),sid,'start',0);
  update public.accounts set active_ms=59999,last_at=clock_timestamp()-interval '0.1 second' where user_id=u;
- op:=gen_random_uuid();first_result:=public.activity(op,sid,'beat',1);assert (first_result->>'balance')::bigint=1,'minute boundary';
+ op:=gen_random_uuid();first_result:=public.activity(op,sid,'beat',1);assert (first_result->>'balance')::bigint=0,'minute boundary';
  snap:=public.activity(op,sid,'beat',1);assert snap=first_result,'duplicate heartbeat';
  select active_ms into v_active from public.accounts where user_id=u;
  update public.accounts set last_at=clock_timestamp()-interval '91 seconds' where user_id=u;

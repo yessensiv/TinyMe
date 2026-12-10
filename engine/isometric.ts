@@ -60,6 +60,8 @@ export function unprojectWall(x: number, y: number, side: WallSide = wallSideAt(
   const along = (x - SCENE.ox) / SCENE.ux * (side === 'left' ? -1 : 1) + depth;
   return [along, SCENE.oy + (along + depth) * SCENE.uy - y];
 }
+export const diaryShelfId = 'room:diary-shelves';
+const bookshelfHeights = [133, 190];
 export type Hit = { id: string; path: Path2D; wall?: boolean };
 type Paint = string | CanvasGradient;
 type V = [number, number, number];
@@ -252,7 +254,7 @@ function room(g: CanvasRenderingContext2D, appearance?: Appearance, daylight = 0
     "#f6e6f11c",
   );
   // Architectural wall shelving: no floor footprint or inventory collision.
-  for (const z of [133, 190]) {
+  for (const z of bookshelfHeights) {
     polygon(
       g,
       [p(0.1, 2.2, z), p(0.1, 8.5, z), p(0.9, 8.5, z), p(0.9, 2.2, z)],
@@ -1008,7 +1010,15 @@ export function renderRoom(
   const floorItems=sorted.filter(item=>productOf(item).surface!=='wall');
   const wallItems=roots.filter(item=>productOf(item).surface==='wall');
   const wallSelected=wallItems.some(item=>item.id===selected);
-  const hits: Hit[] = drawRoomRewards(g,skillRewards,project);
+  const hits: Hit[] = bookshelfHeights.map(z => ({
+    id: diaryShelfId,
+    path: polygonPath([
+      project(.1, 8.5, z + 40), project(.1, 2.2, z + 40),
+      project(.9, 2.2, z + 40), project(.9, 2.2, z - 6),
+      project(.9, 8.5, z - 6), project(.1, 8.5, z),
+    ]),
+  }));
+  hits.push(...drawRoomRewards(g,skillRewards,project));
   const lighting=roomLight(sorted,daylight,overcast);
   for(const item of sorted.filter(i=>productOf(i).surface==='rug'))hits.push({id:item.id,path:furniture(g,item,motion,lighting)});
   const floorKey=JSON.stringify([key,daylight,floorItems]);

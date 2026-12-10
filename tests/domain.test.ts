@@ -23,18 +23,18 @@ test("delayed heartbeat cannot restore already spent coins", () => {
     6,
   );
 });
-test("only complete minutes earn coins; spending does not reset time", () => {
+test("elapsed minutes only update session time", () => {
   let s = accrue(initialRoom(), 59999);
   assert.equal(s.balance, 0);
   s = accrue(s, 1);
-  assert.equal(s.balance, 1);
+  assert.equal(s.balance, 0);
   s = { ...s, balance: 0 };
   s = accrue(s, 60000);
-  assert.equal(s.balance, 1);
+  assert.equal(s.balance, 0);
   assert.equal(s.activeMs, 120000);
 });
 test("partial intervals carry between sessions", () => {
-  assert.equal(accrue(accrue(initialRoom(), 35000), 25000).balance, 1);
+  assert.equal(accrue(accrue(initialRoom(), 35000), 25000).balance, 0);
 });
 test("negative elapsed time cannot subtract currency", () => {
   assert.equal(accrue(initialRoom(), -1000).activeMs, 0);

@@ -121,13 +121,6 @@ test('cloud game state belongs to each account and purchases use the published p
       value: { theme: 'light', lighting: 'night', rain: { enabled: true, sound: true }, residentLook: { hair: 'bob' } },
     }]);
     assert.equal((await bootstrap()).balance, 100 - price);
-    await db.exec('reset role');
-    const activitySession = randomUUID();
-    await db.query("update accounts set session_id=$1,last_at=clock_timestamp()-interval '61 seconds' where user_id=$2", [activitySession,owner]);
-    await login(owner);
-    const reward = await db.query<{ result: {balance:number} }>("select activity($1,$2,'beat',1) as result", [randomUUID(),activitySession]);
-    assert.equal(reward.rows[0].result.balance, 103 - price);
-
     const remove = (id: string) => db.query('select remove_studio_user($1)', [id]);
     await assert.rejects(remove(owner), /Cannot delete your own account/);
     const ordinaryUser = randomUUID();
@@ -154,7 +147,7 @@ test('cloud game state belongs to each account and purchases use the published p
       "select revision,payload from studio_catalog_state where scope='editor'",
     );
     const { revision, payload } = latest.rows[0];
-    const settings = { ...payload.settings as Record<string, unknown>, startingCoins: 75 };
+    const settings = { ...payload.settings as Record<string, unknown>, startingCoins: 75, socialRewards: {visit: 7, reply: 0} };
     await db.query('select save_studio_catalog($1,$2)', [revision, JSON.stringify({ ...payload, settings })]);
     await assert.rejects(db.query('select save_studio_catalog($1,$2)', [
       revision + 1, JSON.stringify({ ...payload, settings, categories: [] }),
@@ -163,8 +156,18 @@ test('cloud game state belongs to each account and purchases use the published p
     await db.exec('reset role');
     await db.exec(await readFile(new URL('../supabase/community.sql',import.meta.url),'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20261209172208_interest_shelves.sql',import.meta.url),'utf8'));
+    for (const file of ['202612100001_social_rewards.sql','20261210120000_public_room_layout.sql','20261210130000_action_rewards.sql']) {
+      await db.exec(await readFile(new URL('../supabase/migrations/' + file, import.meta.url), 'utf8'));
+    }
     await db.query("insert into community_profiles(user_id,name,is_public) values ($1,'Alice',true)",[owner]);
     await login(owner);
+    await db.exec('reset role');
+    const activitySession = randomUUID();
+    await db.query("update accounts set session_id=$1,last_at=clock_timestamp()-interval '61 seconds' where user_id=$2", [activitySession,owner]);
+    await login(owner);
+    const reward = await db.query<{ result: {balance:number} }>("select activity($1,$2,'beat',1) as result", [randomUUID(),activitySession]);
+    assert.equal(reward.rows[0].result.balance, 100 - price);
+
     const entryId=randomUUID();
     const change=async(action:object)=>(await db.query<{coins:number}>('select interest_change($1) as coins',[JSON.stringify(action)])).rows[0].coins;
     const entry={id:entryId,category:'Кино и ТВ',medium:'Фильм',title:'Кино',caption:'Вместе',shared:true};
@@ -178,9 +181,9 @@ test('cloud game state belongs to each account and purchases use the published p
     await db.query("select interest_music_prize('record-gold')");
     assert.equal((await bootstrap()).items.filter(i=>i.productId==='record-gold').length,1);
     await login(other);
-    assert.equal(await change({type:'visit',owner}),2);
+    assert.equal(await change({type:'visit',owner}),7);
     assert.equal(await change({type:'visit',owner}),0);
-    assert.equal(await change({type:'reply',id:randomUUID(),entry:entryId,body:'Отличный фильм'}),2);
+    assert.equal(await change({type:'reply',id:randomUUID(),entry:entryId,body:'Отличный фильм'}),0);
     await assert.rejects(change({type:'save',entry}),/Чужая запись/);
     await login(owner);
     await change({type:'save',entry:{...entry,shared:false}});

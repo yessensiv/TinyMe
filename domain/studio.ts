@@ -26,7 +26,8 @@ export type Item = Omit<Product, 'category' | 'collection' | 'image'> & {
 export type Discount = { target: string; percent: number; startsAt: string; endsAt: string };
 export type Settings = {
   startingCoins: number;
-  reward: number;
+  socialRewards?: import('./interests').SocialRewards;
+  reward: number; // Preserved for older catalog exports.
   showNew: boolean;
   newDays: number;
   discounts: Discount[];

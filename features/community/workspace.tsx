@@ -180,6 +180,13 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
   const selections = publicSelections.filter(selection => `${selection.title} ${selection.description}`.toLocaleLowerCase('ru').includes(needle));
   const profiles = publicProfiles.filter(profile => `${profile.name} ${profile.bio} ${directory.filter(e=>e.owner===profile.id).map(e=>e.label).join(" ")}`.toLocaleLowerCase('ru').includes(needle));
   const viewingPeople = tab === 'people';
+  if (needle) {
+    const rank = (name: string) => {
+      const value = name.toLocaleLowerCase('ru');
+      return value === needle ? 0 : value.startsWith(needle) ? 1 : value.includes(needle) ? 2 : 3;
+    };
+    profiles.sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, 'ru'));
+  }
   const hasEntries = (viewingPeople ? publicProfiles : publicSelections).length > 0;
 
   function changeTab(next: typeof tab) {
@@ -191,7 +198,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
 
   return <>
     <section className={ui.hero}>
-      <div><h1>Сообщество</h1><p>Найди людей по интересам. Загляни в их комнаты и начни разговор с любимой вещи.</p></div>
+      <div><h1>Сообщество</h1><p>Найди друга по имени или интересам. Заходи в комнаты, ставь лайки и оставляй комментарии. За эти действия можно получить монеты.</p></div>
       {model.actor ? <div className={ui.heroActions}>
         <Link className={base.quiet} href={path('/profiles', model.actor.id)}><Layers size={16} aria-hidden="true"/>Мои подборки</Link>
         <button className={base.primary} type="button" onClick={() => setSeed({})}><Plus size={17} aria-hidden="true"/>Создать подборку</button>
@@ -208,7 +215,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
       </div>
       {hasEntries && <label className={ui.search}><Search size={18} aria-hidden="true"/>
         <span className={base.srOnly}>{viewingPeople ? 'Поиск участников' : 'Поиск публичных подборок'}</span>
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={viewingPeople ? 'Имя, фильм или увлечение…' : 'Найти подборку…'}/>
+        <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={viewingPeople ? 'Найти друга по имени или интересам…' : 'Найти подборку…'}/>
       </label>}
     </div>
     {created && <div className={ui.success} role="status"><Check size={17} aria-hidden="true"/>

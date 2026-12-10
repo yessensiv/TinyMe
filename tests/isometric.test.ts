@@ -69,13 +69,13 @@ test('an active placement is painted and hit-tested in front of the rest of the 
   const desk: Item = { id: 'desk', productId: 'desk-oak', x: 8, y: 6, rotation: 0, on: false };
   const figure: Item = { id: 'figure', productId: 'figure-alexander', x: 6, y: 4, rotation: 0, on: false };
   const canvas = makeCanvas();
-  assert.deepEqual(renderRoom(canvas, [desk, figure], figure.id, false, false).map(hit => hit.id), ['figure', 'desk']);
-  assert.deepEqual(renderRoom(canvas, [desk, figure], figure.id, true, false).map(hit => hit.id), ['desk', 'figure']);
-  assert.deepEqual(renderRoom(canvas, [desk, { ...figure, parentId: desk.id, x: 0, y: 0 }], null, false, false).map(hit => hit.id), ['desk', 'figure']);
+  assert.deepEqual(renderRoom(canvas, [desk, figure], figure.id, false, false).map(hit => hit.id).filter(id => id === desk.id || id === figure.id), ['figure', 'desk']);
+  assert.deepEqual(renderRoom(canvas, [desk, figure], figure.id, true, false).map(hit => hit.id).filter(id => id === desk.id || id === figure.id), ['desk', 'figure']);
+  assert.deepEqual(renderRoom(canvas, [desk, { ...figure, parentId: desk.id, x: 0, y: 0 }], null, false, false).map(hit => hit.id).filter(id => id === desk.id || id === figure.id), ['desk', 'figure']);
 
   const art: Item = { id: 'art', productId: 'art-sun', x: 5, y: 0, rotation: 0, on: false, wallSide: 'left', wallHeight: 35 };
-  const [onLeft] = renderRoom(canvas, [desk, art], null, false, false);
-  const [onRight] = renderRoom(canvas, [desk, { ...art, wallSide: 'right' }], null, false, false);
+  const [onLeft] = renderRoom(canvas, [desk, art], null, false, false).filter(hit => hit.id === art.id);
+  const [onRight] = renderRoom(canvas, [desk, { ...art, wallSide: 'right' }], null, false, false).filter(hit => hit.id === art.id);
   assert.equal(onLeft.wall, true);
   assert.equal(onRight.wall, true);
   for (const [side, hit] of [['left', onLeft], ['right', onRight]] as const) {

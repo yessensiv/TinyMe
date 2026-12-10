@@ -299,6 +299,17 @@ export type RoomData = {
   balance: number;
   items: Item[];
 };
+export function readSavedRoom(raw: string | null): RoomData {
+  if (raw) {
+    try {
+      const room = JSON.parse(raw);
+      if (room?.version === 1 && Array.isArray(room.items)) return furnishStudio(room);
+    } catch {
+      // Invalid device saves use the same initial layout in both views.
+    }
+  }
+  return initialRoom();
+}
 export function initialRoom(): RoomData {
   return furnishStudio({
     version: 1,
@@ -405,16 +416,8 @@ export function placementError(
     return "Здесь уже стоит другой предмет";
   return null;
 }
-export function accrue(state: RoomData, delta: number, reward=1): RoomData {
-  const ms = Math.max(0, Math.floor(delta));
-  return {
-    ...state,
-    activeMs: state.activeMs + ms,
-    balance:
-      state.balance +
-      (Math.floor((state.activeMs + ms) / 60000) -
-      Math.floor(state.activeMs / 60000))*reward,
-  };
+export function accrue(state: RoomData, delta: number): RoomData {
+  return { ...state, activeMs: state.activeMs + Math.max(0, Math.floor(delta)) };
 }
 export function formatTime(ms: number) {
   const seconds = Math.floor(ms / 1000);

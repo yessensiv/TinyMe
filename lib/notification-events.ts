@@ -1,10 +1,9 @@
-export type RewardSnapshot = { scope: string; loaded: boolean; activeMs: number };
+export type RewardSnapshot = { scope: string; loaded: boolean; balance: number };
 
-// Observe confirmed active time, never balance changes (purchases also change balance).
 export function earnedCoins(previous: RewardSnapshot | null, next: RewardSnapshot) {
   if (!previous?.loaded || !next.loaded || previous.scope !== next.scope) return 0;
-  if (!Number.isFinite(previous.activeMs) || !Number.isFinite(next.activeMs)) return 0;
-  return Math.max(0, Math.floor(next.activeMs / 60000) - Math.floor(previous.activeMs / 60000));
+  if (!Number.isFinite(previous.balance) || !Number.isFinite(next.balance)) return 0;
+  return Math.max(0, next.balance - previous.balance);
 }
 
 export function coinLabel(amount: number) {

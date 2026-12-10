@@ -1,3 +1,5 @@
+import { readStudio } from '@/domain/studio';
+import { readSavedRoom } from '@/domain/model';
 import {
   applyShelf,
   blankShelf,
@@ -39,16 +41,10 @@ export async function loadShelf(owner: string): Promise<ShelfData> {
   const actor =
     currentLocalAccount(localStorage, sessionStorage)?.id ?? 'guest';
   const data = readShelf(localShelves(), actor, owner, publicLocal(owner));
-  const ids = new Set(data.entries.filter((e) => e.shared).map((e) => e.shelf));
-  if (ids.size) {
-    const raw = localStorage.getItem('myroom:account:' + owner);
-    const items: import('@/domain/model').Item[] = raw
-      ? JSON.parse(raw).items
-      : [];
-    data.furniture = items.filter(
-      (i) =>
-        ids.has(i.id) && i.x !== null && (!i.parentId || ids.has(i.parentId)),
-    );
+  if (actor === owner || publicLocal(owner)) {
+    const room = readSavedRoom(localStorage.getItem('myroom:account:' + owner));
+    data.furniture = room.items.filter(item => item.x !== null && item.y !== null);
+    data.appearance = room.appearance;
   }
   return data;
 }
@@ -79,6 +75,7 @@ export async function changeShelf(action: ShelfAction): Promise<number> {
         account?.name ?? 'Гость',
         action,
         publicLocal,
+        undefined, undefined, readStudio(localStorage).settings.socialRewards,
       );
       localStorage.setItem(shelfKey, JSON.stringify(store));
       return reward;

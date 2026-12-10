@@ -2,7 +2,6 @@
 import { Headphones, ArrowUpRight, Clock3, Pause, Play } from "lucide-react";
 import { formatTime } from "@/domain/model";
 import { useSessionClock } from "@/lib/use-session-clock";
-import { sessionCountdown } from "@/lib/session-clock";
 export default function SessionStrip({
   activeMs,
   activity,
@@ -21,8 +20,7 @@ export default function SessionStrip({
   onToggle: () => void;
 }) {
   const displayMs = useSessionClock(activeMs, running, cloud);
-  const remaining = sessionCountdown(displayMs),
-    progress = (displayMs % 60000) / 60000;
+  const progress = (displayMs % 60000) / 60000;
   return (
     <aside className="session-strip" aria-label="Время и музыка">
       <div className="session-time tabular-nums">
@@ -48,9 +46,6 @@ export default function SessionStrip({
         </div>
       </div>
       <div className="session-reward tabular-nums">
-        <strong>
-          +1 <span>через {remaining} сек</span>
-        </strong>
         <small>{activity}</small>
       </div>
       <button className="button secondary small session-toggle" data-session-toggle onClick={onToggle}

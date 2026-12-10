@@ -5,7 +5,7 @@ import { type Item, type Placement, placementError, canPlaceOnTop, productOf, re
 import { tabletopDrop } from '@/engine/tabletop-drop';
 import { centerWallPlacement, dragPlacement, initialPlacement } from "@/domain/drag";
 import { samePlacement } from "@/domain/placement-history";
-import { SCENE, renderRoom, unproject, unprojectWall, project, projectWall, wallSideAt, type Hit } from "@/engine/isometric";
+import { diaryShelfId, SCENE, renderRoom, unproject, unprojectWall, project, projectWall, wallSideAt, type Hit } from "@/engine/isometric";
 
 import { advanceMotion, canAnimate, type RoomMotion } from "@/domain/motion";
 import type { Appearance } from "@/domain/appearance";
@@ -230,6 +230,10 @@ export default function RoomCanvas(props: Props) {
         if (e.button !== 0 || !e.isPrimary || drag || current.disabled) return;
         const pt = point(e);
         const hit = hitAt(pt, e.pointerType);
+        if (hit?.id === diaryShelfId) {
+          if (!current.interactionLocked && !current.readOnly) current.onInteract(diaryShelfId);
+          return;
+        }
         if (hit?.id.startsWith('skill-reward:')) {
           if(!current.interactionLocked)current.onReward?.(hit.id.slice('skill-reward:'.length));
           return;
@@ -315,7 +319,7 @@ export default function RoomCanvas(props: Props) {
         } else {
           const current = latest.current;
           const hit = hitAt(pt, e.pointerType);
-          app.canvas.style.cursor = current.disabled ? "wait" : hit ? current.readOnly || hit.id.startsWith('skill-reward:') ? "pointer" : "grab" : current.editing ? 'crosshair' : current.residentMode === 'direct' && !current.readOnly ? 'pointer' : 'default';
+          app.canvas.style.cursor = current.disabled ? "wait" : hit ? current.readOnly || hit.id === diaryShelfId || hit.id.startsWith('skill-reward:') ? "pointer" : "grab" : current.editing ? 'crosshair' : current.residentMode === 'direct' && !current.readOnly ? 'pointer' : 'default';
         }
       };
       const up = async (e: PointerEvent) => {
@@ -350,7 +354,7 @@ export default function RoomCanvas(props: Props) {
         if (latest.current.interactionLocked || drag || latest.current.readOnly || latest.current.disabled || (latest.current.residentMode === 'direct' && !latest.current.editing)) return;
         const pt = point(e as PointerEvent);
         const hit = [...(api.current?.hits ?? [])].reverse().find(h => hitContext.isPointInPath(h.path, pt.x, pt.y));
-        if (hit && !hit.id.startsWith('skill-reward:') && (!latest.current.editing || hit.id===latest.current.selected)) { if(!latest.current.editing)latest.current.onSelect(hit.id); latest.current.onRotate(hit.id, 1); }
+        if (hit && hit.id !== diaryShelfId && !hit.id.startsWith('skill-reward:') && (!latest.current.editing || hit.id===latest.current.selected)) { if(!latest.current.editing)latest.current.onSelect(hit.id); latest.current.onRotate(hit.id, 1); }
       };
       app.canvas.addEventListener("contextmenu", rotate);
       app.canvas.style.touchAction = "none";

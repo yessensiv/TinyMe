@@ -13,11 +13,11 @@ test("background batching counts a minute, pauses exactly, and excludes sleep/of
   now = 10000; await session.tick(); assert.equal(room.activeMs, 0);
   await session.start();
   now += 61000; await session.tick(); // A hidden tab can batch callbacks once per minute.
-  assert.equal(room.activeMs, 61000); assert.equal(room.balance, 1);
+  assert.equal(room.activeMs, 61000); assert.equal(room.balance, 0);
   now += 999; await session.pause(); assert.equal(room.activeMs, 61999);
   now += 600000; await session.tick(); assert.equal(room.activeMs, 61999);
   await session.start(); now += 58001; await session.tick();
-  assert.equal(room.activeMs, 120000); assert.equal(room.balance, 2);
+  assert.equal(room.activeMs, 120000); assert.equal(room.balance, 0);
   now += 120000; await session.tick(); assert.equal(room.activeMs, 120000);
   now += 5000; await session.pause(true); assert.equal(room.activeMs, 120000);
   now += 300000; await session.start(); now += 1000; await session.tick();

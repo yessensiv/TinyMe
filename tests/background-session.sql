@@ -10,7 +10,7 @@ begin
  op:=gen_random_uuid();
  result:=public.activity(op,sid,'beat',1);
  assert (result->>'activeMs')::bigint between 61000 and 62000,'background minute counted';
- assert (result->>'balance')::bigint=1,'one coin for full minute';
+ assert (result->>'balance')::bigint=0,'elapsed time preserves balance';
  again:=public.activity(op,sid,'beat',1);
  assert again=result,'retry cannot duplicate coin';
  begin

@@ -36,6 +36,7 @@ export type ResponseNote = {
   liked: boolean;
 };
 export type ShelfData = {
+  appearance?: import('./appearance').Appearance;
   furniture?: import('./model').Item[];
   entries: Interest[];
   responses: ResponseNote[];
@@ -57,6 +58,7 @@ export type Credit = {
   target: string;
   date: string;
   amount: number;
+  awardedAt?: number;
 };
 export type ShelfStore = ShelfData & { credits: Credit[] };
 export const blankShelf = (): ShelfStore => ({
@@ -105,12 +107,9 @@ export function readShelf(
     responses: store.responses.filter((r) => ids.has(r.entry)),
   };
 }
-const rates: Record<string, [amount: number, limit: number]> = {
-  save: [5, 1],
-  visit: [2, 3],
-  reply: [2, 2],
-  like: [1, 3],
-};
+export const defaultRewards = { visit: 1, like: 1, reply: 1, save: 5 };
+export type SocialRewards = Partial<typeof defaultRewards>;
+const dailyLimits = { visit: 3, like: 3, reply: 2, save: 1 };
 export function applyShelf(
   store: ShelfStore,
   actor: string,
@@ -118,6 +117,8 @@ export function applyShelf(
   action: ShelfAction,
   published: (id: string) => boolean,
   day = new Date().toISOString().slice(0, 10),
+  now = Date.now(),
+  rewards: SocialRewards = {},
 ) {
   if (!actor) throw Error('Войди, чтобы сохранить изменения.');
   let target: string;
@@ -196,12 +197,17 @@ export function applyShelf(
     if (actor === e.owner) return 0;
     target = e.id;
   }
-  const [amount, limit] = rates[action.type];
+  const amount = rewards[action.type] ?? defaultRewards[action.type];
+  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1000000) return 0;
+  const limit = dailyLimits[action.type];
   const previous = store.credits.filter(
     (c) => c.owner === actor && c.kind === action.type,
   );
+  const social = action.type === 'visit' || action.type === 'reply';
   if (
-    previous.some((c) => c.target === target) ||
+    (social
+      ? previous.some(c => c.awardedAt !== undefined && now - c.awardedAt < 300_000)
+      : previous.some(c => c.target === target)) ||
     previous.filter((c) => c.date === day).length >= limit
   )
     return 0;
@@ -210,6 +216,7 @@ export function applyShelf(
     kind: action.type,
     target,
     date: day,
+    ...(social ? { awardedAt: now } : {}),
     amount,
   });
   return amount;

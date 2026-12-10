@@ -57,11 +57,11 @@ test('visits, likes and replies respect daily caps and repeated operations', () 
     applyShelf(store, owner, owner, { type: 'save', entry }, () => true, day);
     const visit = { type: 'visit' as const, owner };
     assert.equal(
-      applyShelf(store, 'guest1', 'Guest', visit, () => true, day),
-      i < 3 ? 2 : 0,
+      applyShelf(store, 'guest1', 'Guest', visit, () => true, day, i * 300_000),
+      i < 3 ? 1 : 0,
     );
     assert.equal(
-      applyShelf(store, 'guest1', 'Guest', visit, () => true, day),
+      applyShelf(store, 'guest1', 'Guest', visit, () => true, day, i * 300_000 + 299_999),
       0,
     );
     const like = {
@@ -98,8 +98,8 @@ test('visits, likes and replies respect daily caps and repeated operations', () 
       body: 'Очень люблю этот фильм!',
     };
     assert.equal(
-      applyShelf(store, 'guest1', 'Guest', reply, () => true, day),
-      i < 2 ? 2 : 0,
+      applyShelf(store, 'guest1', 'Guest', reply, () => true, day, i * 300_000),
+      i < 2 ? 1 : 0,
     );
     assert.equal(
       applyShelf(store, 'guest1', 'Guest', reply, () => true, day),
@@ -115,7 +115,7 @@ test('visits, likes and replies respect daily caps and repeated operations', () 
       () => true,
       '2026-12-10',
     ),
-    0,
+    1,
   );
   assert.equal(
     applyShelf(
@@ -126,7 +126,7 @@ test('visits, likes and replies respect daily caps and repeated operations', () 
       () => true,
       '2026-12-10',
     ),
-    2,
+    0,
   );
 });
 test('listening awards use completed minutes in the specified calendar year', () => {

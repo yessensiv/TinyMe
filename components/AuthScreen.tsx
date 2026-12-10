@@ -60,6 +60,7 @@ export default function AuthScreen({ register, next, lead, issue, status, busy, 
   }, [issue]);
 
   const action = register ? 'Создать аккаунт' : 'Войти';
+  const workshopLogin = !register && /^\/admin(?:[/?#]|$)/.test(next ?? '');
   const switchHref = { pathname: register ? '/login' : '/register', query: next ? { next } : undefined };
 
   return (
@@ -73,7 +74,7 @@ export default function AuthScreen({ register, next, lead, issue, status, busy, 
       </header>
       <div className={styles.layout}>
         <section className={styles.card} aria-labelledby="auth-title">
-          <h1 id="auth-title">{register ? 'Создать аккаунт' : 'Войти в TinyMe'}</h1>
+          <h1 id="auth-title">{register ? 'Создать аккаунт' : workshopLogin ? 'Вход в админ-панель' : 'Войти в TinyMe'}</h1>
           <p className={styles.lead}>{lead}</p>
           <form method="post" onSubmit={onSubmit} onInput={onInput} aria-busy={!ready || busy}>
             <fieldset disabled={!ready || busy} className={styles.fields}>
@@ -115,6 +116,11 @@ export default function AuthScreen({ register, next, lead, issue, status, busy, 
           </form>
           <p className={styles.switch}>{register ? 'Уже есть аккаунт?' : 'Впервые в TinyMe?'} <Link href={switchHref}>{register ? 'Войти' : 'Зарегистрироваться'}</Link></p>
           {note && <p className={styles.note}>{note}</p>}
+          {!register && <p className={styles.switch}>
+            <Link href={workshopLogin ? '/login' : '/login?next=%2Fadmin'}>
+              {workshopLogin ? 'Обычный вход' : 'Вход для администратора'}
+            </Link>
+          </p>}
         </section>
         <section className={styles.story} aria-labelledby="auth-story">
           <div className={styles.storyCopy}>

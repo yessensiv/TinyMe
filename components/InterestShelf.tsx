@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import Link from 'next/link';
+import { coinLabel } from '@/lib/notification-events';
 import dynamic from 'next/dynamic';
 const InterestRoom = dynamic(() => import('./InterestRoom'), { ssr: false });
 import {
@@ -431,7 +432,7 @@ export default function InterestShelf({
     if (!publicView || !viewer || viewer === owner) return;
     void changeShelf({ type: 'visit', owner })
       .then((n) => {
-        if (n) setNotice('За посещение комнаты +' + n + ' монеты');
+        if (n) setNotice('За посещение комнаты +' + n + ' ' + coinLabel(n));
       })
       .catch((e) => setError(e.message));
   }, [owner, publicView, viewer]);
@@ -440,7 +441,7 @@ export default function InterestShelf({
     setError('');
     try {
       const n = await changeShelf(action);
-      setNotice(n ? 'Сохранено · +' + n + ' монет' : 'Сохранено');
+      setNotice(n ? 'Сохранено · +' + n + ' ' + coinLabel(n) : 'Сохранено');
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -544,10 +545,11 @@ export default function InterestShelf({
           </button>
         )}
       </header>
-      {publicView && !active && !editing && !!data.furniture?.length && (
+      {publicView && !active && !editing && data.furniture != null && (
         <div className={styles.scene}>
           <InterestRoom
             items={data.furniture}
+            appearance={data.appearance}
             select={(id) => {
               const first = entries.find((e) => e.shelf === id);
               if (first) {

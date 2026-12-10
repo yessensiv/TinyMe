@@ -9,7 +9,7 @@ export type RoomNotification = {
   message: string;
 };
 
-export function useNotifications(snapshot: RewardSnapshot, notice: string, onSound?: (kind: RoomNotification["kind"]) => void, coinsPerMinute = 1) {
+export function useNotifications(snapshot: RewardSnapshot, notice: string, onSound?: (kind: RoomNotification["kind"]) => void) {
   const [notifications, setNotifications] = useState<RoomNotification[]>([]);
   const sequence = useRef(0);
   const previous = useRef<RewardSnapshot | null>(null);
@@ -21,14 +21,14 @@ export function useNotifications(snapshot: RewardSnapshot, notice: string, onSou
   const remove = useCallback((id: number) => {
     setNotifications((current) => current.filter((entry) => entry.id !== id));
   }, []);
-  const { scope, loaded, activeMs } = snapshot;
+  const { scope, loaded, balance } = snapshot;
   useEffect(() => {
-    const next = { scope, loaded, activeMs };
-    const amount = earnedCoins(previous.current, next) * coinsPerMinute;
+    const next = { scope, loaded, balance };
+    const amount = earnedCoins(previous.current, next);
     if (previous.current && previous.current.scope !== scope) setNotifications([]);
     previous.current = next;
-    if (amount > 0) notify({ kind: "coins", title: `+${amount} ${coinLabel(amount)}`, message: "За время в твоём пространстве" });
-  }, [scope, loaded, activeMs, notify, coinsPerMinute]);
+    if (amount > 0) notify({ kind: "coins", title: `+${amount} ${coinLabel(amount)}`, message: "Баланс пополнен" });
+  }, [scope, loaded, balance, notify]);
   useEffect(() => {
     if (notice) notify({ kind: "info", title: "MyRoom", message: notice });
   }, [notice, notify]);

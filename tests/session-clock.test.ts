@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { displayedActiveMs, sessionCountdown } from "../lib/session-clock";
 import { accrue, initialRoom, formatTime } from "../domain/model";
 
-test("one-second accounting advances the timer and awards exactly one coin per minute", () => {
+test("one-second accounting advances the timer without awarding coins", () => {
   let room = { ...initialRoom(), activeMs: 0, balance: 0 };
   for (let second = 1; second <= 120; second++) {
     room = accrue(room, 1000);
     assert.equal(room.activeMs, second * 1000);
-    assert.equal(room.balance, Math.floor(second / 60));
+    assert.equal(room.balance, 0);
     assert.equal(sessionCountdown(room.activeMs), 60 - second % 60);
   }
   assert.equal(formatTime(room.activeMs), "00:02:00");

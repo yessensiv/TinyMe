@@ -31,7 +31,7 @@ export class BackgroundSession {
     if (this.running || this.disposed) return this.pending;
     this.running = true;
     this.previous = this.options.now();
-    this.report("Время идёт в фоне · 1 монета / мин");
+    this.report("Время сессии учитывается");
     return this.options.cloud ? this.enqueue("beat") : Promise.resolve();
   }
   tick() {
@@ -77,7 +77,7 @@ export class BackgroundSession {
         this.session = actual === "pause" || actual === "cancel" ? null : id;
         this.seq = data.seq;
         if (!this.disposed) this.options.snapshot(data);
-        if (action === "beat" && this.running) this.report("Время идёт в фоне · 1 монета / мин");
+        if (action === "beat" && this.running) this.report("Время сессии учитывается");
       } catch (error) {
         this.session = null;
         if (this.running) this.report((error as Error).message);

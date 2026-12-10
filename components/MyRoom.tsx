@@ -38,7 +38,7 @@ import {
   Minimize,
   Undo2,
 } from "lucide-react";
-import { showcaseItems } from "@/engine/isometric";
+import { diaryShelfId, showcaseItems } from "@/engine/isometric";
 import {availablePlacement, initialPlacement} from '@/domain/drag';
 import { defaultShopFilters, isShopPath, readShopFilters, shopCardId, shopCardTarget, shopHref, shopProductId, shopProductPath, type ShopFilters } from '@/domain/shop';
 import {posterArt} from '@/engine/poster-assets';
@@ -115,7 +115,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
   const [interestShelf,setInterestShelf] = useState('');
   const moves = usePlacementHistory(r.room.items, r.user?.id ?? 'guest', r.command, r.setNotice);
   const notificationSound = useNotificationSound();
-  const notifications = useNotifications({ scope: r.user?.id ?? "guest", loaded: r.loaded, activeMs: r.room.activeMs }, r.notice, notificationSound.play, studio.data?.settings.reward);
+  const notifications = useNotifications({ scope: r.user?.id ?? "guest", loaded: r.loaded, balance: r.room.balance }, r.notice, notificationSound.play);
   const motion = useRoomMotion();
   const resident = useRoomResident(r.user?.id ?? 'guest');
   const [wardrobe, setWardrobe] = useState(false);
@@ -541,6 +541,11 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     accentLights={accentLights.value}
                     season={season.season}
                     onInteract={id => {
+                      if (id === diaryShelfId) {
+                        navigate('progress');
+                        setInterestShelf(diaryShelfId);
+                        return;
+                      }
                       const target=r.room.items.find(i=>i.id===id);
                       if(!target)return;
                       const kind=productOf(target).kind;
@@ -745,7 +750,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
       <main id="main-content" tabIndex={-1} className="main pb-32 font-sans" aria-hidden={view === "room"} inert={view === "room"}>
         <div className="page-content">
           {(view==='progress'||view==='graph')&&identity.ready&&<InterestShelf key={libraryOwner+':'+interestShelf} owner={libraryOwner} viewer={libraryOwner}
-            initialDiary={r.room.items.some(i=>i.id===interestShelf&&i.productId==='journal-book')} initialShelf={interestShelf} places={r.room.items.filter(i=>i.x!==null).map(i=>({id:i.id,name:productOf(i).name}))}
+            initialDiary={interestShelf === diaryShelfId || r.room.items.some(i=>i.id===interestShelf&&i.productId==='journal-book')} initialShelf={interestShelf === diaryShelfId ? '' : interestShelf} places={r.room.items.filter(i=>i.x!==null).map(i=>({id:i.id,name:productOf(i).name}))}
             graph={view==='graph'} onGraph={interestGraph} track={music.current?.title} tracks={music.music.tracks.map(t=>({id:t.id,name:t.title}))} onPlay={id=>{navigate('music');if(music.current.id!==id||!music.playing)void music.play(id);}}/>}
           {shopOpened && <RoomShop active={view === 'shop'} owner={r.user?.id} workshop={studio} productId={productId} filters={shopFilters} returnTarget={shopReturnTarget} onFiltersChange={updateShopFilters}
             balance={r.room.balance} ownedCounts={ownedCounts} threshold={purchaseThreshold}
@@ -815,6 +820,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
             playing={music.playing} currentId={music.current.id} onPlay={music.play} onBrowse={() => setView("music")} />}
           {view === "profile" && <>
             <div className="page-heading"><h1>Мой профиль</h1></div>
+            <Link className="button secondary" href="/community">Найти друга</Link>
             {communityCloud && r.user ? <Link className="button secondary" href={'/profiles/' + encodeURIComponent(r.user.id)}>Открыть профиль</Link> : <LocalAccountPanel/>}
           </>}
           {view === "settings" && (
@@ -883,7 +889,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                   <div className="sound-channel-list">
                     {([
                       { kind: "purchase", label: "Покупки", description: "Тихий аккорд после покупки мебели" },
-                      { kind: "coins", label: "Начисление монет", description: "Звон за активную минуту · можно отключить для работы" },
+                      { kind: "coins", label: "Начисление монет", description: "Звук при пополнении баланса" },
                     ] as const).map(({ kind, label, description }) => (
                       <div className="sound-channel-row" key={kind}>
                         <button className="sound-setting-toggle" role="switch" aria-checked={notificationSound.channels[kind]}

@@ -6,6 +6,7 @@ import { validAppearance } from "@/domain/appearance";
 import type { User } from "@supabase/supabase-js";
 import {
   initialRoom,
+  readSavedRoom,
   RoomData,
   accrue,
 
@@ -41,13 +42,6 @@ export function useRoom() {
   const [activity, setActivity] = useState("Нажмите в комнате, чтобы начать");
   const [ready, setReady] = useState(false);
   const state = useRef(room);
-  const rewardRef=useRef(1);
-  useEffect(()=>{
-    if (communityCloud) return;
-    function refresh(){try{rewardRef.current=readStudio(localStorage).settings.reward;}catch{rewardRef.current=1;}}
-    refresh();window.addEventListener('tinyme:workshop-catalog',refresh);window.addEventListener('storage',refresh);
-    return ()=>{window.removeEventListener('tinyme:workshop-catalog',refresh);window.removeEventListener('storage',refresh);};
-  },[]);
   useEffect(() => { state.current = room; }, [room]);
   const [timerRunning, setTimerRunning] = useState(false);
   const timerControl = useRef<() => void>(() => {});
@@ -102,16 +96,8 @@ export function useRoom() {
             local=localStorage.getItem('myroom:guest:v1');
             if(local){localStorage.setItem(roomKey,local);localStorage.setItem('myroom:legacy-room-owner',localOwner);}
           }
-          if (local) {
-            try {
-              const parsed = JSON.parse(local);
-              if (parsed.version === 1 && Array.isArray(parsed.items))
-                setRoom(furnishStudio(parsed));
-              else setRoom(initialRoom());
-            } catch {
-              setRoom(initialRoom());
-            }
-          } else setRoom({...initialRoom(),balance:readStudio(localStorage).settings.startingCoins});
+          if (local) setRoom(readSavedRoom(local));
+          else setRoom({...initialRoom(),balance:readStudio(localStorage).settings.startingCoins});
           setStatus("Сохранено на устройстве");
         }
       } catch (e) {
@@ -147,7 +133,7 @@ export function useRoom() {
     const activeMs=Math.max(saved.activeMs,current.activeMs);
     const credits=Math.max(saved.interestCredits??0,current.interestCredits??0);
     if(activeMs===base.activeMs && credits===(base.interestCredits??0))return base;
-    const merged=accrue(base,activeMs-base.activeMs,rewardRef.current);
+    const merged=accrue(base,activeMs-base.activeMs);
     return {...merged,interestCredits:credits,balance:merged.balance+credits-(base.interestCredits??0)};
   },[roomKey]);
   useEffect(()=>{
@@ -189,7 +175,7 @@ export function useRoom() {
       request: (action, id, seq) => rpc<ActivitySnapshot>("activity", {
         p_operation: browserId(), p_session: id, p_action: action, p_seq: seq,
       }),
-      elapsed: delta => { if (live) setRoom(s => accrue(s, delta, rewardRef.current)); },
+      elapsed: delta => { if (live) setRoom(s => accrue(s, delta)); },
       snapshot: data => {
         if (live) setRoom(s => mergeRoom(s, { ...s, activeMs: data.activeMs,
           balance: data.balance, balanceRevision: data.balanceRevision }));

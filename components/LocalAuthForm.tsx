@@ -37,7 +37,7 @@ function OfflineAuthForm({ register, next }: { register: boolean; next?: string 
       startLocalSession(sessionStorage, account);
       window.dispatchEvent(new Event(localAuthEvent));
       const fallback = account.role === 'admin' ? '/admin' : '/room';
-      router.replace(next?.startsWith('/admin') && account.role !== 'admin' ? fallback : next ?? fallback);
+      router.replace(register && next?.startsWith('/admin') ? fallback : next ?? fallback);
     } catch (error) {
       setIssue({ message: error instanceof DOMException ? 'Разреши хранение данных сайта в браузере и попробуй снова.'
         : error instanceof Error ? error.message : 'Не удалось войти. Попробуй ещё раз.' });
