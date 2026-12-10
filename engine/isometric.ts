@@ -448,6 +448,98 @@ function furniture(g: CanvasRenderingContext2D, item: Item, motion?: RoomMotion,
   polygon(g, shadow, "#06091875");
   g.restore(); }
   switch (product.kind) {
+    case "bench": {
+      const oak = "#a07854";
+      for (const x of [.05, .87]) for (const y of [.10, .78]) {
+        box(x*w,y*h,0,.08*w,.12*h,26,oak);
+      }
+      for (const y of [.18,.40,.62]) box(.08*w,y*h,9,.84*w,.14*h,2,oak);
+      box(.02*w,.06*h,25,.96*w,.88*h,4,oak);
+      box(.08*w,.09*h,29,.84*w,.82*h,7,fabric);
+      for (const x of [.18,.79]) box(x*w,.09*h,36,.035*w,.82*h,.4,"#e0d8b4");
+      break;
+    }
+    case "display-cabinet": {
+      const frame = fabric;
+      const frontVisible = transform(w,h,0)[0] > transform(0,h,0)[0];
+      const leftNear = transform(0,0,0)[1] > transform(w,0,0)[1];
+      const side = (x:number) => box(x*w,.10*h,17,.06*w,.76*h,64,frame);
+      const back = () => box(.08*w,.09*h,17,.84*w,.05*h,64,tint(product.color,-18));
+      for (const x of [.09,.83]) for (const y of [.12,.78]) box(x*w,y*h,0,.08*w,.10*h,12,frame);
+      box(.04*w,.05*h,11,.92*w,.88*h,6,frame);
+      if (frontVisible) back();
+      side(leftNear ? .88 : .06);
+      turned(.35*w,.45*h,[[17,.12*w,.17*h],[22,.16*w,.22*h],[32,.11*w,.14*h],[36,.055*w,.08*h]],"#91aba3");
+      for (const [z,color] of [[17,"#b97968"],[20,"#d9c7a0"],[23,"#7f8898"]] as const)
+        box(.60*w,.30*h,z,.20*w,.40*h,3,color);
+      box(.12*w,.16*h,46,.76*w,.66*h,2,"#b6a48d");
+      turned(.65*w,.44*h,[[48,.08*w,.12*h],[54,.115*w,.18*h],[58,.115*w,.18*h]],"#d6b27f");
+      side(leftNear ? .06 : .88);
+      if (frontVisible) {
+        const paneY = .86*h;
+        face([[.12*w,paneY,17],[.88*w,paneY,17],[.88*w,paneY,81],[.12*w,paneY,81]],"#b5e4e925",true);
+        face([[.17*w,paneY,54],[.17*w,paneY,69],[.35*w,paneY,79],[.47*w,paneY,79]],"#e9fff12b",true);
+        box(.49*w,paneY,17,.025*w,.03*h,64,frame);
+        box(.54*w,.90*h,43,.035*w,.035*h,5,"#d7b178");
+      } else back();
+      box(.025*w,.035*h,81,.95*w,.91*h,6,frame);
+      break;
+    }
+    case "globe": {
+      const brass = "#c6a05f";
+      turned(.5*w,.5*h,[[0,.32*w,.32*h],[4,.36*w,.36*h],[7,.23*w,.23*h],[10,.09*w,.09*h],[26,.06*w,.06*h]],"#80604d");
+      const point = (lat:number, lon:number):V => [
+        (.5+.33*Math.cos(lat)*Math.cos(lon))*w,
+        (.5+.33*Math.cos(lat)*Math.sin(lon))*h, 51+21*Math.sin(lat),
+      ];
+      const tiles: { points:V[]; color:string; depth:number }[] = [];
+      const map = ["...xx......xx...",".xxx...xxxxx....","..xx..xxx..xxx..","...xx..xx...x...","....x...x....xx.","................"];
+      for (let row=0; row<map.length; row++) for (let col=0; col<16; col++) {
+        const north = Math.PI*(.5-row/6), south = north-Math.PI/6, lon = col*Math.PI/8;
+        const points = [point(south,lon),point(south,lon+Math.PI/8),point(north,lon+Math.PI/8),point(north,lon)];
+        const center = point((north+south)/2,lon+Math.PI/16);
+        const color = map[row][col]==="x" ? "#c6bb88" : fabric;
+        tiles.push({points,color:shade(color,Math.round(12*Math.sin(north)+6*Math.cos(lon))),depth:transform(center[0],center[1],0)[1]+center[2]*.65});
+      }
+      tiles.sort((a,b)=>a.depth-b.depth).forEach(tile=>face(tile.points,tile.color));
+      // The brass meridian curves up one side from the pedestal to the north pole.
+      const ring = (angle:number,r:number):V => [(.5+r*Math.cos(angle))*w,.50*h,51+r*62*Math.sin(angle)];
+      for (let i=0; i<16; i++) {
+        const a=(i/16-.5)*Math.PI, b=a+Math.PI/16;
+        face([ring(a,.38),ring(b,.38),ring(b,.414),ring(a,.414)],brass);
+      }
+      break;
+    }
+    case "easel": {
+      const timber = fabric;
+      const frontVisible = transform(w,h,0)[0] > transform(0,h,0)[0];
+      const leg = (foot:number, top:number, yFoot:number, yTop:number) => {
+        const a:V=[foot*w,yFoot*h,0], b:V=[(foot+.07)*w,yFoot*h,0];
+        const c:V=[(top+.07)*w,yTop*h,69], d:V=[top*w,yTop*h,69];
+        face([a,b,c,d],timber);
+        face([b,[b[0],b[1]+.05*h,0],[c[0],c[1]+.05*h,69],c],shade(timber,-18));
+      };
+      const rearLeg = () => leg(.47,.47,.05,.56);
+      if (frontVisible) rearLeg();
+      leg(.09,.33,.83,.56);
+      leg(.84,.59,.83,.56);
+      box(.47*w,.53*h,18,.08*w,.11*h,64,timber);
+      box(.08*w,.60*h,26,.84*w,.12*h,48,"#e9d8b7");
+      if (frontVisible) {
+        const paint = (points:[number,number][], color:string) =>
+          face(points.map(([x,z]):V=>[x*w,.725*h,z]),color);
+        paint([[.12,30],[.88,30],[.88,71],[.12,71]],"#eac397");
+        paint([[.12,30],[.12,47],[.32,59],[.55,50],[.78,64],[.88,60],[.88,30]],"#97a6a0");
+        paint([[.12,30],[.12,39],[.51,51],[.74,43],[.88,48],[.88,30]],"#647c75");
+        box(.035*w,.58*h,23,.93*w,.30*h,4,timber);
+      } else {
+        leg(.09,.33,.83,.56);
+        leg(.84,.59,.83,.56);
+        rearLeg();
+      }
+      box(.42*w,.58*h,73,.18*w,.19*h,4,timber);
+      break;
+    }
     case "piano": {
       const ivory = "#efe3ca", ebony = "#302b35", brass = "#c9a164";
       box(.04*w,.08*h,0,.92*w,.42*h,73,fabric);

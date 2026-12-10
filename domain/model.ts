@@ -7,6 +7,7 @@ export const productKinds = [
   'desk', 'chair', 'bed', 'lamp', 'plant', 'rug', 'shelf', 'art', 'sofa', 'record',
   'armchair', 'coffee-table', 'dresser', 'ottoman', 'vase', 'books', 'collectible',
   'piano', 'aquarium', 'pendulum-clock',
+  'bench', 'display-cabinet', 'globe', 'easel',
 ] as const;
 export type Kind = typeof productKinds[number];
 export type Product = {
@@ -158,6 +159,10 @@ export const catalog: Product[] = [
   ["piano-nocturne", "Пианино «Ноктюрн»", "Мебель", 55, 4, 2, "piano", "#664956", "floor"],
   ["aquarium-lagoon", "Аквариум «Лагуна»", "Декор", 36, 3, 2, "aquarium", "#588e90", "floor"],
   ["clock-pendulum", "Часы «Маятник»", "Декор", 32, 2, 1, "pendulum-clock", "#97704f", "floor"],
+  ["bench-willow", "Скамья «Ива»", "Мебель", 26, 4, 2, "bench", "#90a187", "floor"],
+  ["cabinet-glass", "Витрина «Вернисаж»", "Мебель", 48, 3, 2, "display-cabinet", "#8e6853", "floor"],
+  ["globe-meridian", "Глобус «Меридиан»", "Декор", 24, 2, 2, "globe", "#589493", "floor"],
+  ["easel-plein-air", "Мольберт «Пленэр»", "Декор", 30, 2, 2, "easel", "#bb8968", "floor"],
 ].map(
   ([id, name, category, price, w, h, kind, color, surface]) =>
     ({ id, name, category, price, w, h, kind, color, surface }) as Product,

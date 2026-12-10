@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import type { RoomData } from '../domain/model';
+import { catalog, type RoomData } from '../domain/model';
 import { initialProgress, parseProgress, progressCommand, skillTemplates } from '../domain/progress';
 
 test('cloud game state belongs to each account and purchases use the published price', async () => {
@@ -215,6 +215,23 @@ test('cloud game state belongs to each account and purchases use the published p
     assert.equal(clock.workshopProduct?.kind, 'pendulum-clock');
     await command('place', {id:clock.id, revision:withClock.revision, x:5, y:8, rotation:90});
     assert.equal((await bootstrap()).items.find(i => i.id === clock.id)?.rotation, 90);
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('../supabase/migrations/20261210130600_add_room_furniture_and_decor.sql', import.meta.url), 'utf8'));
+    await db.query('update accounts set balance=150 where user_id=$1', [other]);
+    await login(other);
+    for (const productId of ['bench-willow','cabinet-glass','globe-meridian','easel-plein-air']) {
+      const model = catalog.find(p => p.id === productId)!;
+      const before = await bootstrap();
+      const bought = await command('purchase', {productId, price:model.price});
+      assert.equal(bought.balance, before.balance-model.price);
+      const item = bought.items.find(i => i.productId === productId)!;
+      assert.equal(item.workshopProduct?.kind, model.kind);
+      await command('place', {id:item.id, revision:bought.revision, x:9, y:10, rotation:90});
+      const reloaded = await bootstrap();
+      const placedItem = reloaded.items.find(i => i.id === item.id)!;
+      assert.deepEqual([placedItem.x, placedItem.y, placedItem.rotation], [9,10,90]);
+      await command('remove', {id:item.id, revision:reloaded.revision});
+    }
     await db.exec('reset role');
     await db.query("insert into storage.objects values ('myroom-music',$1)", [privateFile]);
     await login(owner);

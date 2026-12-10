@@ -2,6 +2,10 @@ import { canPlaceOnTop, catalog, decorHeight, dimensions, supportSurfaces, type 
 import type { WorkshopProduct } from './workshop-catalog';
 
 export const shopDescriptions: Readonly<Partial<Record<string, string>>> = {
+  'bench-willow': 'Деревянная скамья с шалфейной подушкой и открытой полкой под сиденьем.',
+  'cabinet-glass': 'За стеклом стоят керамическая ваза, чашка и стопка книг. Рамка и ножки из орехового дерева.',
+  'globe-meridian': 'Рельефные материки на бирюзовом шаре. Латунная дуга закреплена на точёной стойке.',
+  'easel-plein-air': 'На деревянном мольберте стоит холст с пейзажем в цветах заката.',
   'vhs-shelf': 'Домашняя видеотека для кассет с личными подписями. Открой полку, чтобы перелистать фильмы.',
   'vhs-tape': 'Кассета с бумажной этикеткой для полки или стола.',
   'film-projector': 'Компактный ретропроектор для уголка домашнего кино.',
