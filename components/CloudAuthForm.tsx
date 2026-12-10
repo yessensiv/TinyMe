@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { communityClient } from '@/lib/community-client';
+import { emailAuth } from '@/lib/email-auth';
 import AuthScreen, { type AuthIssue } from './AuthScreen';
 
 const authIssues: Record<string, AuthIssue> = {
@@ -49,9 +50,8 @@ export default function CloudAuthForm({ register, next }: { register: boolean; n
 
     setBusy(true);
     try {
-      const result = register
-        ? await communityClient.auth.signUp({ email, password, options: { data: { name } } })
-        : await communityClient.auth.signInWithPassword({ email, password });
+      const result = await emailAuth(communityClient, email, password,
+        register ? { name, redirectTo: window.location.origin + destination } : undefined);
 
       if (!result.error && result.data.session) {
         router.replace(destination);

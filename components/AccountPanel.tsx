@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { UserRound, Cloud, Mail, LockKeyhole, ArrowRight, LogOut, Check, Eye, EyeOff } from 'lucide-react';
+import { communityCloud } from '@/lib/community-client';
 import { supabase } from '@/lib/supabase';
 import { authError, avatarColors, profileName } from '@/domain/profile';
 import { authenticate } from '@/lib/auth';
@@ -59,7 +60,7 @@ export default function AccountPanel({user, recovery, onRecovered, balance, item
     }
     if(mode==='register'){
       const input={email,username,name,color,password,confirm};
-      validateCredentials(input,true);
+      validateCredentials(input,true,communityCloud?'email':'username');
       const signedIn=await authenticate('register',input);
       setPassword('');setConfirm('');
       return signedIn?'Добро пожаловать в MyRoom!':'Проверь почту для подтверждения регистрации. Если аккаунт уже есть, войди или восстанови пароль.';
@@ -72,7 +73,7 @@ export default function AccountPanel({user, recovery, onRecovered, balance, item
       const {error}=await auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:redirect,shouldCreateUser:false}});if(error)throw error;
       return 'Если аккаунт существует, ссылка для входа придёт на почту.';
     }
-    validateCredentials({identity:email,password},false);
+    validateCredentials({identity:email,password},false,communityCloud?'email':'username');
     await authenticate('login',{identity:email,password});
     setPassword('');return 'Ты вошёл в аккаунт.';
   });
@@ -94,12 +95,12 @@ export default function AccountPanel({user, recovery, onRecovered, balance, item
       <h2>{recovery?'Новый пароль':user?'Твой профиль':mode==='register'?'Начнём знакомство':mode==='reset'?'Вернём доступ':mode==='magic'?'Войти без пароля':'Рады видеть тебя'}</h2>
       <p>{recovery?'Придумай новый пароль для своего аккаунта.':user?'Имя и аватар видны в твоём профиле.':mode==='register'?'Почта, пароль и немного тебя.':mode==='reset'||mode==='magic'?'Отправим письмо со ссылкой на твою почту.':'Войди, чтобы открыть свою облачную комнату.'}</p>
       {!supabase && <p role="status" className="account-feedback">Авторизация не подключена. Поля можно заполнить, но для входа и регистрации нужен настроенный Supabase. Пока доступна гостевая комната.</p>}
-      {!user && !recovery && googleReady && <><button type="button" className="button secondary account-google" disabled={busy} onClick={()=>void googleLogin()}><span aria-hidden="true">G</span>Продолжить с Google</button><div className="account-divider">или по логину / почте</div></>}
+      {!user && !recovery && googleReady && <><button type="button" className="button secondary account-google" disabled={busy} onClick={()=>void googleLogin()}><span aria-hidden="true">G</span>Продолжить с Google</button><div className="account-divider">{communityCloud ? 'или по почте' : 'или по логину / почте'}</div></>}
       <form onSubmit={e=>{e.preventDefault();void submit();}} aria-busy={busy}>
         <fieldset disabled={busy}>
           {!recovery && (user||mode==='register') && <><label htmlFor="account-name">Как тебя называть</label><input id="account-name" autoComplete="nickname" value={name} onChange={e=>setName(e.target.value)} required maxLength={40} placeholder="Твоё имя"/><div className="account-colors" role="group" aria-label="Цвет аватара">{avatarColors.map((c,i)=><button key={c} type="button" style={{background:c}} aria-label={`Цвет аватара ${i+1}`} aria-pressed={color===c} onClick={()=>setColor(c)}>{color===c&&<Check size={16}/>}</button>)}</div></>}
-          {!user && !recovery && mode==='register' && <><label htmlFor="account-username">Логин</label><input id="account-username" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" aria-describedby="username-help"/><small id="username-help">3–30 латинских букв, цифр или _. Регистр не важен.</small></>}
-          {!recovery && <><label htmlFor="account-email">{!user&&mode==='login'?'Логин или электронная почта':'Электронная почта'}</label><input id="account-email" type={!user&&mode==='login'?'text':'email'} autoComplete={!user&&mode==='login'?'username':'email'} required maxLength={254} value={user?.email??email} readOnly={!!user} onChange={e=>setEmail(e.target.value)} placeholder={!user&&mode==='login'?'your_login или you@example.com':'you@example.com'}/>{user&&<small>Почта используется для входа и восстановления доступа.</small>}</>}
+          {!communityCloud && !user && !recovery && mode==='register' && <><label htmlFor="account-username">Логин</label><input id="account-username" autoComplete="username" value={username} onChange={e=>setUsername(e.target.value)} required minLength={3} maxLength={30} pattern="[a-zA-Z0-9_]{3,30}" aria-describedby="username-help"/><small id="username-help">3–30 латинских букв, цифр или _. Регистр не важен.</small></>}
+          {!recovery && <><label htmlFor="account-email">{!communityCloud&&!user&&mode==='login'?'Логин или электронная почта':'Электронная почта'}</label><input id="account-email" type={!communityCloud&&!user&&mode==='login'?'text':'email'} autoComplete={!user&&mode==='login'?'username':'email'} required maxLength={254} value={user?.email??email} readOnly={!!user} onChange={e=>setEmail(e.target.value)} placeholder={!communityCloud&&!user&&mode==='login'?'your_login или you@example.com':'you@example.com'}/>{user&&<small>Почта используется для входа и восстановления доступа.</small>}</>}
           {passwordFields && <><label htmlFor="account-password">{newPassword?'Новый пароль':'Пароль'}</label><div className="account-password"><input id="account-password" type={show?'text':'password'} autoComplete={newPassword?'new-password':'current-password'} minLength={newPassword?8:undefined} required value={password} onChange={e=>setPassword(e.target.value)} aria-describedby={newPassword?'password-help':undefined}/><button type="button" aria-label={show?'Скрыть пароль':'Показать пароль'} aria-pressed={show} onClick={()=>setShow(!show)}>{show?<EyeOff size={18}/>:<Eye size={18}/>}</button></div>{newPassword&&<><small id="password-help">Не менее 8 символов. Можно использовать менеджер паролей.</small><label htmlFor="account-confirm">Повтори пароль</label><input id="account-confirm" type={show?'text':'password'} autoComplete="new-password" required minLength={8} value={confirm} onChange={e=>setConfirm(e.target.value)}/></>}</>}
           <button className="button primary account-submit" type="submit">{busy?'Подожди…':recovery?'Сохранить пароль':user?'Сохранить профиль':mode==='register'?'Создать аккаунт':mode==='reset'||mode==='magic'?'Отправить письмо':'Войти'}<ArrowRight size={16} strokeWidth={1.75}/></button>
         </fieldset>
