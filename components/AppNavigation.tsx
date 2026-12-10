@@ -50,7 +50,7 @@ export default function AppNavigation({
           tiny me<span className="brand-period">.</span>
         </span>
       </a>
-      {view !== 'shop' && <AccountRoomDock active={view} onNavigate={onNavigate} isAdmin={isAdmin}/>}
+      <AccountRoomDock active={view} onNavigate={onNavigate} isAdmin={isAdmin}/>
       <div className="studio-account">
         <span className="studio-sync" title={status} aria-label={status}>
           {status.startsWith('Сохранено') ? <i className="studio-sync-dot"/> : status.endsWith('…') ? <LoaderCircle size={14} className="studio-sync-spinner"/> : <i className="studio-sync-dot" data-error="true"/>}

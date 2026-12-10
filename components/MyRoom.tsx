@@ -72,7 +72,7 @@ import FurnitureColorPanel from "./FurnitureColorPanel";
 import FurniturePreview from "./FurniturePreview";
 import FurnitureInspector from "./FurnitureInspector";
 import RoomStage from "./RoomStage";
-import AppNavigation, { AccountRoomDock } from "./AppNavigation";
+import AppNavigation from "./AppNavigation";
 
 import SessionStrip from "./SessionStrip";
 import NotificationCenter from "./NotificationCenter";
@@ -914,7 +914,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           )}
         </div>
       </main>
-      <div className={view === 'shop' ? 'shop-unified-dock' : undefined}>
       <footer ref={restPlayer} className="player" data-expanded={islandOpen}
         onFocusCapture={e=>{if(!(e.target as HTMLElement).closest('.play-button,.island-toggle'))setIslandOpen(true);}}
         onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))setIslandOpen(false);}}
@@ -1030,8 +1029,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
           </button>
         </div>
       </footer>
-      {view === 'shop' && <AccountRoomDock active="shop" embedded onNavigate={navigate}/>}
-      </div>
       {!inspectorItem && !colorItem && notificationCenter}
       {inspect&&<CollectibleViewer product={inspect.product} color={inspect.color} onClose={()=>setInspect(null)}/>}
       {wardrobe&&resident.lookReady&&<ResidentWardrobe key={r.user?.id??'guest'} look={resident.look} onClose={()=>setWardrobe(false)} onSave={look=>{
