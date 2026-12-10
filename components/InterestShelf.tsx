@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Disc3,
+  Gamepad2,
   GitFork,
   Heart,
   LibraryBig,
@@ -74,7 +75,7 @@ function Artifact({entry,interactive=false}:{entry:Interest;interactive?:boolean
   const content=<div className={styles.artifact} data-shape={shape} data-open={back}>
     {shape==='vinyl'&&<i className={styles.disc}/>}
     <div className={styles.face}>
-      <small><span aria-hidden="true">{coverSymbols.get(entry.medium) ?? coverSymbols.get(entry.category)} </span>{entry.medium}</small>
+      <small>{shape === 'cartridge' ? <Gamepad2 size={16} aria-hidden="true"/> : <span aria-hidden="true">{coverSymbols.get(entry.medium) ?? coverSymbols.get(entry.category)} </span>}{entry.medium}</small>
       {shape==='sketch'&&a.photo?.startsWith('data:image/jpeg;base64,')&&<img className={styles.workPhoto} src={a.photo} alt={entry.title}/>}
       <strong>{entry.title}</strong>
       {shape==='ticket'&&(back?<span>{entry.caption||'На обороте пока нет записи.'}</span>:<><span>{[a.date,a.score].filter(Boolean).join(' · ')}</span><i className={styles.teamStripe} style={{background:'linear-gradient(90deg,'+(a.home||'#7c453f')+' 50%, '+(a.away||'#446556')+' 50%)'}}/></>)}
@@ -443,7 +444,9 @@ export default function InterestShelf({
     setError('');
     try {
       const n = await changeShelf(action);
-      setNotice(n ? 'Сохранено · +' + n + ' ' + coinLabel(n) : 'Сохранено');
+      const message = action.type === 'reply' ? 'Ответ опубликован' :
+        action.type === 'like' ? (action.active ? 'Лайк поставлен' : 'Лайк снят') : 'Сохранено';
+      setNotice(n ? message + ' · +' + n + ' ' + coinLabel(n) : message);
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -468,6 +471,7 @@ export default function InterestShelf({
             e.watched === (status === 'Посмотрел'))),
     )
     .sort((a, b) => b.created.localeCompare(a.created));
+  const filmFilters = (category === 'Все' || category === 'Кино и ТВ') && (!publicView || entries.some(e => e.category === 'Кино и ТВ'));
   const active = entries.find((e) => e.id === selected);
   function browseMood(m:Mood){
     changeTab('Коллекция');setCategory('Кино и ТВ');setStatus('Все');setMood(m);
@@ -522,7 +526,7 @@ export default function InterestShelf({
   };
   return (
     <section
-      className={styles.space}
+      className={[styles.space, publicView && styles.publicShelf].filter(Boolean).join(' ')}
       aria-label={publicView ? 'Полка комнаты' : 'Увлечения'}
     >
       <header className={styles.header}>
@@ -530,16 +534,34 @@ export default function InterestShelf({
           <span className={styles.kicker}>
             {publicView && listed ? 'Публичная комната' : 'Моя комната'}
           </span>
-          <h1>
-            {publicView
-              ? 'На полке'
-              : diary
+          {publicView ? <h2>Комната и полка</h2> : <h1>
+            {diary
                 ? 'Мой дневник'
                 : map
                   ? 'Карта связей'
                   : 'Увлечения'}
-          </h1>
+          </h1>}
         </div>
+      {publicView && listed && (
+        <button
+          className={styles.profile}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(
+                location.origin + '/profiles/' + encodeURIComponent(owner),
+              );
+              setNotice('Ссылка на комнату скопирована');
+            } catch {
+              setNotice(
+                location.origin + '/profiles/' + encodeURIComponent(owner),
+              );
+            }
+          }}
+        >
+          <Share2 size={15} />
+          Поделиться комнатой
+        </button>
+      )}
         {own && !editing && (
           <button className={styles.primary} onClick={() => newEntry()}>
             <Plus size={18} />
@@ -563,26 +585,6 @@ export default function InterestShelf({
           />
         </div>
       )}
-      {publicView && listed && (
-        <button
-          className={styles.profile}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                location.origin + '/profiles/' + encodeURIComponent(owner),
-              );
-              setNotice('Ссылка на комнату скопирована');
-            } catch {
-              setNotice(
-                location.origin + '/profiles/' + encodeURIComponent(owner),
-              );
-            }
-          }}
-        >
-          <Share2 size={15} />
-          Поделиться комнатой
-        </button>
-      )}
       <nav className={styles.tabs} aria-label="Разделы увлечений">
         {tabs.map((t, i) => {
           const Icon = [LibraryBig, BookOpen, GitFork][i];
@@ -601,7 +603,7 @@ export default function InterestShelf({
         })}
       </nav>
       {error && <p role="alert">{error}</p>}
-      {notice && (
+      {notice && !active?.shared && (
         <p role="status" className={styles.notice}>
           {notice}
         </p>
@@ -628,7 +630,7 @@ export default function InterestShelf({
           <div className={styles.row}>
             <button onClick={() => setSelected('')}>
               <ArrowLeft size={15} />
-              Назад
+              {publicView ? 'Вернуться на полку' : 'Назад'}
             </button>
             {own && (
               <button onClick={() => setEditing(active)}>
@@ -754,10 +756,12 @@ export default function InterestShelf({
               {data.responses
                 .filter((r) => r.entry === active.id && !r.liked)
                 .map((r) => (
-                  <p key={r.id}>
-                    <strong>{r.name}</strong> {r.body}
-                  </p>
+                  <div key={r.id} className={styles.response}>
+                    <span aria-hidden="true">{r.name.slice(0, 1)}</span>
+                    <div><strong>{r.name}</strong><p>{r.body}</p></div>
+                  </div>
                 ))}
+              {notice && <p role="status" className={styles.notice}>{notice}</p>}
               {viewer && viewer !== 'guest' ? (
                 <form onSubmit={send}>
                   <input
@@ -813,7 +817,7 @@ export default function InterestShelf({
                   ))}
                 </select>
               </label>
-              {(category === 'Все' || category === 'Кино и ТВ') && (
+              {filmFilters && (
                 <label>
                   Просмотр
                   <select
@@ -852,7 +856,7 @@ export default function InterestShelf({
                       : 'Опубликовать коллекцию'}
                   </button>
                 )}
-              {(category==='Все'||category==='Кино и ТВ') && <label>Настроение<select value={mood} onChange={e=>setMood(e.target.value as Mood|'')}>
+              {filmFilters && <label>Настроение<select value={mood} onChange={e=>setMood(e.target.value as Mood|'')}>
                 <option value="">Все настроения</option>{cassetteMoods.map(m=><option key={m}>{m}</option>)}</select></label>}
               {shelf && (
                 <button

@@ -608,3 +608,65 @@ section.space label select option:checked {
 .previewTape .face strong {font-size:.8rem}
 .previewTape .face span,.card .face span {overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media(prefers-reduced-motion:reduce){.disc{transition:none}}
+
+.response { display: flex; align-items: start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+.response > span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); }
+.response p { margin: 4px 0 0; white-space: pre-wrap; line-height: 1.55; }
+.thread > .row { margin-bottom: 12px; }
+.thread button[aria-pressed=true] svg { fill: currentColor; }
+.publicShelf {
+  --ink: var(--social-text); --line: var(--social-line); --paper: var(--social-card);
+  color-scheme: inherit; width: 100%; padding: 0; border: 0; background: transparent; box-shadow: none;
+}
+.publicShelf .header { border: 0; padding-block: 12px; }
+.publicShelf .header h2 { font: 600 clamp(32px, 4vw, 56px)/1.08 var(--font-cormorant), Georgia, serif; letter-spacing: -.03em; }
+.publicShelf .header .profile { margin: 0; }
+.publicShelf .kicker, .publicShelf .row > span, .publicShelf .filters label, .publicShelf .card > small { color: var(--social-muted); }
+.publicShelf .scene { margin: 0; height: clamp(220px, 34vw, 435px); background: #292632; border: 1px solid var(--line); }
+.publicShelf .tabs { gap: 16px; padding: 12px 0 0; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.publicShelf .tabs button { padding: 10px 2px; min-height: 44px; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--social-muted); }
+.publicShelf .tabs button[aria-pressed=true] { color: var(--ink); border-bottom-color: var(--color-accent); }
+.publicShelf .filters { gap: 14px; padding-bottom: 18px; }
+section.publicShelf .filters label select, section.publicShelf .filters select option, .publicShelf .thread input {
+  color: var(--ink); background: var(--paper); border-color: var(--line);
+}
+.publicShelf .card { padding: 14px; gap: 8px; }
+.publicShelf .card > strong { font-size: 1rem; }
+.publicShelf .artifact .face small { color: inherit; display: flex; align-items: center; justify-content: start; gap: 6px; }
+.publicShelf .artifact[data-shape=cartridge] {
+  padding: 18px 12px 15px; border-radius: 7px 7px 3px 3px;
+  background: repeating-linear-gradient(0deg, #575963 0 2px, #444650 2px 4px) top 5px right 10px / 32% 10px no-repeat, #585962;
+  box-shadow: inset 2px 2px 0 #868690, inset -2px -3px 0 #32323a, 0 4px 6px #16141b42;
+}
+.publicShelf .artifact[data-shape=cartridge] .face {
+  min-height: 96px; border: 1px solid #383b43; border-radius: 3px; color: #293b39;
+  background: linear-gradient(123deg, transparent 0 78%, #b4c4b5 78% 85%, #9eafa5 85% 91%, #879c98 91%), #d9e0ce;
+  padding: 12px 18% 12px 12px;
+}
+.publicShelf .artifact[data-shape=cartridge] .face strong { font-size: clamp(1.1rem, 2vw, 1.55rem); }
+.publicShelf .detail { padding: 0; background: transparent; border: none; }
+.publicShelf .stage { background: #292632; border-color: var(--line); padding: clamp(26px, 5vw, 72px); }
+.publicShelf .stage .artifact { max-width: 290px; }
+.publicShelf .detail > .row h2 { font: 600 clamp(26px, 3vw, 40px)/1.1 var(--font-cormorant), Georgia, serif; }
+.publicShelf .detail > p { margin-block: 8px; color: var(--social-muted); }
+.publicShelf .tools:empty { display: none; }
+.publicShelf .thread { padding: clamp(16px, 2.5vw, 28px); }
+.publicShelf .thread h3 { font: 600 1.7rem/1.2 var(--font-cormorant), Georgia, serif; }
+.publicShelf .thread .notice, .publicShelf > .notice { color: var(--social-text); font-size: .86rem; }
+.publicShelf .thread form { margin-top: 12px; }
+.publicShelf .thread form button { background: var(--social-text); color: var(--social-card); }
+.publicShelf :is(.empty,.firstPage,.journalPage,.contents,.plot,.journalEditor) { color: #392f29; }
+.publicShelf .map { --paper: var(--social-card); }
+@media (min-width: 820px) {
+  .publicShelf .detail:has(> .stage):has(.thread) { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 32px; align-items: start; }
+  .publicShelf .detail > * { min-width: 0; }
+  .publicShelf .detail:has(> .stage) > * { grid-column: 1; }
+  .publicShelf .detail:has(> .stage) > .thread { grid-column: 2; grid-row: 2 / span 4; margin-top: 16px; }
+}
+@media (max-width: 560px) {
+  .publicShelf .header { align-items: center; }
+  .publicShelf .header .profile { font-size: .8rem; }
+  .publicShelf .tabs { gap: 8px; }
+  .publicShelf .tabs button { flex: 1; }
+  .publicShelf .filters label { flex: 1 1 95px; }
+}

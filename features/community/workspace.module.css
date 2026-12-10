@@ -135,8 +135,20 @@
 .templateCard h3 { margin: 12px 0 8px; font-size: 18px; }
 .templateCard p { font-size: 14px; color: var(--social-muted); line-height: 1.6; min-height: 44px; }
 .templateCard > :is(button,a) { width: 100%; }
-.peopleGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-.personCard { display: flex; align-items: flex-start; gap: 16px; background: var(--social-card); padding: 22px; border-radius: 18px; border: 1px solid var(--social-line); min-width: 0; }
+.communityCover { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, .8fr); align-items: center; gap: 20px; margin-block: 18px 10px; }
+.communityIntro { padding-block: clamp(12px, 3vw, 42px); }
+.communityIntro h1 { margin: 0; font: 600 clamp(42px, 6.2vw, 84px)/1 var(--font-cormorant), Georgia, serif; letter-spacing: -.045em; }
+.communityIntro p { max-width: 37ch; margin: 14px 0 22px; line-height: 1.55; color: var(--social-muted); }
+.communityIntro .heroActions { justify-content: flex-start; }
+.communityRoom { justify-self: center; width: 100%; max-width: 440px; height: clamp(160px, 23vw, 274px); object-fit: contain; }
+.directoryTitle { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-block: 8px 20px; }
+.directoryTitle h2 { margin: 0; font: 600 clamp(25px, 3vw, 38px)/1.16 var(--font-cormorant), Georgia, serif; }
+.directoryTitle h2 span { color: var(--social-muted); font: 500 .85rem/1 system-ui; vertical-align: super; }
+.directoryTitle .visibilitySwitch { background: transparent; border-color: transparent; padding-inline: 0; }
+.peopleGrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 36px; }
+.personCard { display: flex; align-items: center; gap: 16px; padding: 20px 8px; border-block-start: 1px solid var(--social-line); min-width: 0; }
+.personCard:hover, .personCard:focus-visible { background: var(--workspace-accent); }
+.roomArrow { margin-left: auto; color: var(--social-muted); flex-shrink: 0; }
 .personCard > span { width: 50px; height: 50px; font-size: 24px; }
 .personCard > div { min-width: 0; }
 .personCard h3 { margin: 2px 0 8px; overflow-wrap: anywhere; }
@@ -148,7 +160,14 @@
   padding: 10px 14px; border: 1px solid var(--social-line); border-radius: 12px;
   background: var(--social-card); color: var(--social-text); text-align: start;
 }
-.communityToolbar + .visibilitySwitch { margin-top: 16px; }
+@media (max-width: 680px) {
+  .communityCover { position: relative; display: block; }
+  .communityIntro { position: relative; z-index: 1; }
+  .communityIntro h1 { font-size: clamp(35px, 9vw, 50px); }
+  .communityIntro p { max-width: 61%; font-size: 14px; }
+  .communityRoom { position: absolute; right: -3px; top: 16px; width: 37%; height: 115px; }
+  .directoryTitle { align-items: flex-start; flex-direction: column; }
+}
 .visibilitySwitch strong, .visibilitySwitch small { display: block; }
 .visibilitySwitch small { margin-top: 3px; }
 .switchTrack {
