@@ -14,7 +14,7 @@ export function ProfileDialog({title,children,onClose,busy=false,dirty=false,cla
   useEffect(()=>{if(!dirty)return;const prevent=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',prevent);return()=>window.removeEventListener('beforeunload',prevent);},[dirty]);
   const close=()=>{if(!busy&&(!dirty||confirm('Закрыть без сохранения изменений?')))onClose();};
   return <dialog ref={ref} className={`${styles.dialog} ${className}`} aria-labelledby={id} onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===ref.current){const r=ref.current!.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}}}>
-    <header className={styles.dialogHeader}><h2 id={id}>{title}</h2><button type="button" className={styles.iconButton} aria-label="Закрыть" disabled={busy} onClick={close}><X size={20}/></button></header>{children}
+    <header className={styles.dialogHeader}><h2 id={id}>{title}</h2><button type="button" className={styles.iconButton} aria-label="Закрыть" disabled={busy} onClick={close}><X size={20}/></button></header><div className={styles.dialogBody}>{children}</div>
   </dialog>;
 }
 function PhotoCropper({photo,kind,onDone,onClose}:{photo:Awaited<ReturnType<typeof readProfilePhoto>>;kind:'avatar'|'cover';onDone:(data:string)=>void;onClose:()=>void}){
