@@ -1,0 +1,60 @@
+.thread { min-width: 0; --rule: var(--line,var(--social-line,#967e901f)); }
+.toolbar,.toolbar label,.byline,.actions,.inputRow,.recipient { display:flex; align-items:center; gap:8px; }
+.toolbar { justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.toolbar strong { font-size:1.05rem; }
+.toolbar strong span { margin-left:4px; font-variant-numeric:tabular-nums; opacity:.7; font-weight:500; }
+.thread .toolbar label { display:flex; align-items:center; gap:4px; color:inherit; }
+.thread .toolbar label select { width:auto; min-height:36px; background:var(--paper,var(--color-card)); color:inherit; border:0; border-radius:4px; font-size:.82rem; padding:4px; }
+.thread form.composer { display:grid; gap:4px; margin:12px 0 18px; }
+.inputRow { border-bottom:1px solid var(--rule); padding-bottom:4px; }
+.inputRow:focus-within { border-color:currentColor; }
+.thread .composer .inputRow input { flex:1; width:0; min-width:0; padding:8px 2px; color:inherit; border:0; border-radius:0; background:transparent; outline:none; }
+.thread .composer .inputRow button { display:grid; place-items:center; width:40px; min-height:40px; border:0; border-radius:50%; background:var(--social-text,#694935); color:var(--social-card,#fff); }
+.recipient,.composer > small { font-size:.8rem; }
+.composer > small { opacity:.75; }
+.group { padding-block:10px; }
+.comment { display:grid; grid-template-columns:34px minmax(0,1fr); align-items:start; gap:10px; padding:6px 4px; border-radius:9px; scroll-margin:5rem; }
+.comment[data-highlight=true] { background:var(--color-accent-soft,#aa845b22); box-shadow:inset 3px 0 var(--color-accent,#be8e72); }
+.avatar { width:32px; height:32px; display:grid; place-items:center; border-radius:50%; color:#332b37; font:600 16px Georgia,serif; }
+.byline { flex-wrap:wrap; column-gap:9px; row-gap:0; line-height:1.35; }
+.byline time,.message small { font-size:.75rem; opacity:.74; }
+.message p { white-space:pre-wrap; overflow-wrap:anywhere; margin:4px 0; line-height:1.5; }
+.message a:hover { text-decoration:underline; }
+.actions { flex-wrap:wrap; gap:14px; }
+.thread .actions button,.thread button.fold,.thread .recipient button { display:inline-flex; align-items:center; gap:6px; min-height:36px; background:transparent; border:0; padding:2px 0; color:inherit; font-size:.8rem; }
+.actions button[aria-pressed=true] { color:var(--color-accent,#ce9b8d); }
+.thread button.fold { position:relative; margin-left:45px; font-weight:650; }
+.fold::before { content:''; position:absolute; right:calc(100% + 8px); bottom:50%; width:18px; height:20px; border-left:1px solid var(--rule); border-bottom:1px solid var(--rule); border-radius:0 0 0 10px; }
+.fold[aria-expanded=true] svg { transform:rotate(180deg); }
+.branch { margin-left:20px; padding-left:12px; border-inline-start:1px solid var(--rule); }
+.branch .avatar { width:26px; height:26px; font-size:14px; }
+.branch .comment { grid-template-columns:26px minmax(0,1fr); }
+.pinned,.authorHeart { display:inline-flex; align-items:center; gap:5px; font-size:.75rem; font-weight:600; }
+.pinned { display:flex; margin-bottom:5px; color:var(--social-muted,currentColor); }
+.pinned svg { transform:rotate(24deg); }
+.authorHeart { border:1px solid #c677863f; border-radius:99px; padding:3px 8px; }
+.authorHeart svg { color:#d47589; }
+
+/* Consistent compact conversations in profiles, collections and product pages. */
+.thread .toolbar strong{font-size:12px;font-weight:550;letter-spacing:-.15px}
+.thread .toolbar label select{font-size:10px;min-height:28px}
+.thread form.composer{margin:14px 0 20px;gap:8px}
+.thread .inputRow{border:1px solid var(--rule);border-radius:10px;background:var(--color-page);padding:5px 6px 5px 12px;gap:6px}
+.thread .inputRow:focus-within{border-color:var(--color-accent)}
+.thread .composer .inputRow input{font-size:12px;min-height:34px;line-height:1.6}
+.thread .composer .inputRow input::placeholder{color:var(--color-caption);opacity:1}
+.thread .composer .inputRow button{width:30px;height:30px;min-height:30px;border-radius:7px;background:var(--color-cream);color:var(--color-on-cream);padding:6px;flex:none}
+.thread .composer .inputRow button svg{width:15px;height:15px}
+.thread .composer>small{font-size:9px;line-height:1.7;color:var(--color-caption)}
+.thread .comment{gap:9px;padding:10px 0}
+.thread .byline{gap:6px}
+.thread .byline :is(strong,a){font-size:11px;font-weight:600}
+.thread .byline time{font-size:9px;color:var(--color-caption)}
+.thread .message p{font-size:12px;line-height:1.85;margin:5px 0}
+.thread .actions{gap:13px}
+.thread .actions button,.thread button.fold,.thread .recipient button{font-size:10px;min-height:28px}
+.thread .actions svg{width:13px;height:13px}
+.thread .recipient{font-size:10px;flex-wrap:wrap}
+.thread .branch{margin-left:15px;padding-left:10px}
+.thread .composer .inputRow input:focus-visible{outline:none;box-shadow:none}
+.thread :is(button,a,select):focus-visible{outline:1px solid var(--color-accent);outline-offset:2px}

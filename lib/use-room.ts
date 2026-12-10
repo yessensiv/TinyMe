@@ -39,8 +39,7 @@ export function useRoom() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("Загрузка…");
   const [notice, setNotice] = useState("");
-  const [activity, setActivity] = useState("Нажмите в комнате, чтобы начать");
-  const [ready, setReady] = useState(false);
+  const [activity, setActivity] = useState("Таймер на паузе");
   const state = useRef(room);
   useEffect(() => { state.current = room; }, [room]);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -162,113 +161,134 @@ export function useRoom() {
     return () => clearTimeout(id);
   }, [notice]);
   useEffect(() => {
-    if (!loaded || !ready || (communityCloud && !user)) return;
-    let live = true, started = false, wanted = false;
+    if (!loaded || loadedKey !== roomKey || (communityCloud && !user)) return;
+    const cloud = !!user;
+    let live = true;
+    let wanted = true;
+    let pageShown = true;
+    let running = false;
+    let resumeRequested = false;
     let releaseLock: (() => void) | undefined;
     let lockTask: Promise<void> | undefined;
     let stopping: Promise<void> | undefined;
-    let acquiring = false;
+    let lockRequest: AbortController | undefined;
+    const legacyLockName = "myroom:timer:" + (user?.id ?? localOwner);
+    const canRun = () => live && wanted && pageShown && !document.hidden &&
+      document.hasFocus() && (!cloud || navigator.onLine);
+    const activityRequest = (action: string, id: string, seq: number) => rpc<ActivitySnapshot>("activity", {
+      p_operation: browserId(), p_session: id, p_action: action, p_seq: seq,
+    });
     const clock = new BackgroundSession({
-      cloud: !!user,
+      cloud,
       now: () => performance.now(),
       id: () => browserId(),
-      request: (action, id, seq) => rpc<ActivitySnapshot>("activity", {
-        p_operation: browserId(), p_session: id, p_action: action, p_seq: seq,
-      }),
+      request: async (action, id, seq) => {
+        if (action !== "start") return activityRequest(action, id, seq);
+        try {
+          return await activityRequest(action, id, seq);
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "ACTIVE_ELSEWHERE" || !canRun()) throw error;
+          // Older tabs kept their lock and server session while hidden.
+          const locks = resumeRequested ? undefined : await navigator.locks?.query().catch(() => undefined);
+          const legacyTab = locks?.held?.some(lock => lock.name === legacyLockName);
+          if (!canRun() || (!resumeRequested && !legacyTab)) throw error;
+          return await activityRequest("takeover", id, seq);
+        } finally {
+          resumeRequested = false;
+        }
+      },
       elapsed: delta => { if (live) setRoom(s => accrue(s, delta)); },
       snapshot: data => {
         if (live) setRoom(s => mergeRoom(s, { ...s, activeMs: data.activeMs,
           balance: data.balance, balanceRevision: data.balanceRevision }));
       },
-      status: (message, running) => {
-        if (live) { setActivity(errorMessage(message)); setTimerRunning(running); }
+      status: (message, active) => {
+        running = active;
+        if (live) { setActivity(errorMessage(message)); setTimerRunning(active); }
       },
     });
     setTimerRunning(false);
-    setActivity("Нажмите в комнате, чтобы начать");
+    setActivity("Таймер на паузе");
     const begin = async () => {
       if (stopping) await stopping;
-      if (!live || !wanted || !navigator.onLine || acquiring) return;
-      if (releaseLock || !navigator.locks) { void clock.start(); return; }
-      acquiring = true;
-      try {
-        lockTask = navigator.locks.request("myroom:timer:" + (user?.id ?? localOwner), { ifAvailable: true }, async lock => {
-          acquiring = false;
-          if (!live || !wanted || !navigator.onLine) return;
-          if (!lock) {
-            wanted = false;
-            setTimerRunning(false);
-            setActivity("Таймер уже работает в другой вкладке");
-            return;
-          }
-          if (!user) {
-            try {
-              const saved = JSON.parse(localStorage.getItem(roomKey) ?? "null");
-              if (saved?.version === 1 && Array.isArray(saved.items)) setRoom(furnishStudio(saved));
-            } catch {}
-          }
-          await new Promise<void>(resolve => {
-            releaseLock = resolve;
-            void clock.start();
+      if (!canRun() || lockRequest || releaseLock) return;
+      if (!navigator.locks) { void clock.start(); return; }
+      const request = new AbortController();
+      lockRequest = request;
+      lockTask = navigator.locks.request(`${legacyLockName}:foreground`, { signal: request.signal }, async lock => {
+        lockRequest = undefined;
+        if (!lock || !canRun() || stopping) return;
+        if (!user) {
+          setRoom(current => {
+            try { return furnishStudio(reconcileLocal(current)); }
+            catch { return current; }
           });
-          releaseLock = undefined;
-        }).then(() => {});
-        await lockTask;
-      } catch {
-        acquiring = false;
-        if (live) { wanted = false; setActivity("Не удалось запустить таймер. Нажмите «Продолжить»."); }
-      }
+        }
+        await new Promise<void>(resolve => {
+          releaseLock = resolve;
+          void clock.start();
+        });
+        releaseLock = undefined;
+      }).then(() => {}, () => {
+        if (lockRequest === request) lockRequest = undefined;
+        if (live && !request.signal.aborted) {
+          wanted = false;
+          setActivity("Не удалось запустить таймер. Нажмите «Продолжить».");
+        }
+      });
     };
     const stop = (discard = false) => {
+      if (stopping) return stopping;
       const held = lockTask;
+      lockRequest?.abort();
       stopping = clock.pause(discard).then(async () => {
         releaseLock?.();
         await held;
+      }).finally(() => {
+        stopping = undefined;
       });
       return stopping;
     };
-    const pause = () => {
-      wanted = false;
-      void stop();
+    const sync = () => {
+      if (canRun()) void begin();
+      else if (clock.isRunning || lockRequest) void stop(cloud && !navigator.onLine);
     };
-    const toggle = () => {
-      started = true;
-      if (wanted) pause();
-      else { wanted = true; void begin(); }
+    timerControl.current = () => {
+      wanted = !running;
+      resumeRequested = wanted;
+      sync();
+      if (canRun()) void clock.tick();
     };
-    timerControl.current = toggle;
-    const mark = (event: Event) => {
-      if (!event.isTrusted || started) return;
-      // Explicit timer clicks have their own handler; do not toggle twice.
-      if (event.target instanceof Element && event.target.closest("[data-session-toggle]")) return;
-      started = true; wanted = true; void begin();
-    };
-    const events = ["pointerdown", "keydown", "touchstart", "wheel"];
-    events.forEach(event => window.addEventListener(event, mark, { passive: true }));
-    const offline = () => { void stop(true); };
-    const online = () => { if (wanted) void begin(); };
-    const visibility = () => { if (navigator.onLine) void clock.tick(); };
-    const pagehide = () => { void stop(); };
-    const pageshow = () => { if (wanted) void begin(); };
-    window.addEventListener("offline", offline);
-    window.addEventListener("online", online);
+    const blur = () => { void stop(cloud && !navigator.onLine); };
+    const pagehide = () => { pageShown = false; blur(); };
+    const pageshow = () => { pageShown = true; sync(); };
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", blur);
+    window.addEventListener("offline", sync);
+    window.addEventListener("online", sync);
     window.addEventListener("pagehide", pagehide);
     window.addEventListener("pageshow", pageshow);
-    document.addEventListener("visibilitychange", visibility);
-    const timer = setInterval(() => { if (navigator.onLine) void clock.tick(); }, user ? 10000 : 1000);
+    document.addEventListener("visibilitychange", sync);
+    const timer = setInterval(() => {
+      sync();
+      if (canRun()) void clock.tick();
+    }, cloud ? 10000 : 1000);
+    sync();
     return () => {
+      lockRequest?.abort();
       void clock.dispose().finally(() => releaseLock?.());
       live = false;
       timerControl.current = () => {};
       clearInterval(timer);
-      events.forEach(event => window.removeEventListener(event, mark));
-      window.removeEventListener("offline", offline);
-      window.removeEventListener("online", online);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("offline", sync);
+      window.removeEventListener("online", sync);
       window.removeEventListener("pagehide", pagehide);
       window.removeEventListener("pageshow", pageshow);
-      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("visibilitychange", sync);
     };
-  }, [loaded, ready, user?.id, roomKey,localOwner]);
+  }, [loaded, loadedKey, user?.id, roomKey, localOwner, reconcileLocal]);
   useEffect(()=>{
     if(!loaded || loadedKey!==roomKey)return;
     const sync=()=>{
@@ -437,7 +457,6 @@ export function useRoom() {
     timerRunning,
     toggleTimer: () => timerControl.current(),
     command,
-    setReady,
     refresh,
   };
 }

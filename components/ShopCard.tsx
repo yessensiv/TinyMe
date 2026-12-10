@@ -40,14 +40,6 @@ export default memo(function ShopCard({
           {product.limited && <span>Лимит</span>}
           {!!owned && <span>Есть у тебя ×{owned}</span>}
         </div>
-        {favorite && (
-          <span className="shop-card-quick" aria-hidden="true">
-            Быстрый просмотр
-          </span>
-        )}
-        <span className="size-badge tabular-nums">
-          {product.w} × {product.h}
-        </span>
       </div>
       <h2>{title ?? product.name}</h2>
       <div className="shop-taxonomy">

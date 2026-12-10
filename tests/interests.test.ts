@@ -44,6 +44,43 @@ test('public shelves retain only visible links, including after revocation', () 
     responses: [],
   });
 });
+test('targeted replies and reversible comment likes remain scoped to a visible shelf entry', () => {
+  const store = blankShelf();
+  store.entries = ['one','two'].map(id => ({...blankEntry('a',id), title:id, shared:true}));
+  const root = {type:'reply', id:'first', entry:'one', body:'Привет'} as const;
+  applyShelf(store,'b','Борис',root,()=>true);
+  const reply = {...root, id:'second', parentId:'first'};
+  assert.throws(()=>applyShelf(store,'a','Анна',{...reply,entry:'two'},()=>true));
+  applyShelf(store,'a','Анна',reply,()=>true);
+  const like = {type:'commentLike',entry:'one',commentId:'first',active:true} as const;
+  assert.equal(applyShelf(store,'a','Анна',like,()=>true),0);
+  applyShelf(store,'a','Анна',like,()=>true);
+  assert.equal(readShelf(store,'b','a',true).responses[0].likeCount,1);
+  assert.equal(readShelf(store,'b','a',true).responses[0].likedByMe,false);
+  applyShelf(store,'a','Анна',{...like,active:false},()=>true);
+  assert.equal(readShelf(store,'a','a',true).responses[0].likeCount,0);
+  applyShelf(store,'b','Борис',{type:'removeComment',entry:'one',commentId:'first'},()=>true);
+  assert.equal(store.responses.length,1);
+  assert.equal(store.responses[0].parentId,undefined);
+});
+test('only the shelf owner can replace a pin, give a heart and moderate a thread', () => {
+  const store = blankShelf();
+  store.entries = ['one','two'].map(id => ({...blankEntry('owner',id),title:id,shared:true}));
+  for (const [id, entry, parentId] of [['root','one',undefined],['child','one','root'],['other','two',undefined]] as const)
+    applyShelf(store,'visitor','Гость',{type:'reply',id,entry,parentId,body:id},()=>true);
+  const mark = {type:'authorComment',mark:'pin',active:true,entry:'one',commentId:'root'} as const;
+  assert.throws(()=>applyShelf(store,'visitor','Гость',mark,()=>true));
+  assert.throws(()=>applyShelf(store,'owner','Автор',{...mark,commentId:'other'},()=>true));
+  applyShelf(store,'owner','Автор',mark,()=>true);
+  applyShelf(store,'owner','Автор',{...mark,commentId:'child'},()=>true);
+  applyShelf(store,'owner','Автор',{...mark,commentId:'child',mark:'heart'},()=>true);
+  assert.deepEqual(store.responses.filter(c=>c.pinned).map(c=>c.id),['child']);
+  applyShelf(store,'owner','Автор',{...mark,mark:'remove'},()=>true);
+  const child = store.responses.find(c=>c.id==='child')!;
+  assert.equal(child.authorHeart,true);
+  assert.equal(child.parentId,undefined);
+  assert.equal(store.responses.some(c=>c.id==='root'),false);
+});
 test('visits, likes and replies respect daily caps and repeated operations', () => {
   const store = blankShelf(),
     day = '2026-12-09';

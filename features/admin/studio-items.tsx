@@ -28,6 +28,13 @@ const shapes = {
   vase: 'Ваза',
   books: 'Книги',
   collectible: 'Фигурка',
+  piano: 'Пианино',
+  aquarium: 'Аквариум',
+  'pendulum-clock': 'Напольные часы',
+  bench: 'Скамья',
+  'display-cabinet': 'Витрина',
+  globe: 'Глобус',
+  easel: 'Мольберт',
 };
 function ItemEditor({
   data,

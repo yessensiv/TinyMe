@@ -59,7 +59,7 @@ type Props = {
   onPlacementPreview: (placement:Placement) => void;
   onDeselect: () => void;
   onSelect: (id: string) => void;
-  onReady: () => void;
+  onReady?: () => void;
 };
 export default function RoomCanvas(props: Props) {
   const host = useRef<HTMLDivElement>(null),
@@ -403,7 +403,7 @@ export default function RoomCanvas(props: Props) {
       resize();
       app.ticker.stop();
       setReady(true);
-      latest.current.onReady();
+      latest.current.onReady?.();
     })().catch(() => {
       if (!disposed)
         setError(

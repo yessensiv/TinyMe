@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Coins,
@@ -92,8 +91,8 @@ export default function RoomShop({
   onNotice,
 }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
-  const [limit, setLimit] = useState(24);
-  const [compact, setCompact] = useState(false);
+  const [page, setPage] = useState({ key: '', count: 24 });
+  const loadMore = useRef<HTMLDivElement>(null);
   const [quick, setQuick] = useState('');
   const [pending, setPending] = useState('');
   const [recent, setRecent] = useState('');
@@ -112,8 +111,6 @@ export default function RoomShop({
   const confirmPanel = useRef<HTMLDialogElement>(null);
   const cartPanel = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const categories = useRef<HTMLDivElement>(null);
-  const results = useRef<HTMLElement>(null);
   const wallet = useRef<HTMLSpanElement>(null);
   const lock = useRef(false);
 
@@ -293,6 +290,27 @@ export default function RoomShop({
       });
   }, [balance, category, collection, newOnly, game, favorites, filters, products, search, sort, ownedCounts]);
 
+  const pageKey = JSON.stringify({ ...filters, search });
+  const limit = page.key === pageKey ? page.count : 24;
+  const renderedCount = Math.min(visibleProducts.length, Math.max(limit,
+    returnTarget ? visibleProducts.findIndex(product => shopCardId(product.id) === returnTarget) + 1 : 0));
+  useEffect(() => {
+    const sentinel = loadMore.current;
+    if (!active || productId !== undefined || !sentinel || renderedCount >= visibleProducts.length) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const frame = requestAnimationFrame(() => setPage({ key: pageKey, count: visibleProducts.length }));
+      return () => cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        setPage({ key: pageKey, count: Math.min(renderedCount + 24, visibleProducts.length) });
+      }
+    }, { root: sentinel.closest<HTMLElement>('.main'), rootMargin: '500px 0px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [active, productId, renderedCount, visibleProducts.length, pageKey]);
+
   const hasReturnCard =
     !!returnTarget && visibleProducts.some((product) => shopCardId(product.id) === returnTarget);
   useEffect(() => {
@@ -306,11 +324,10 @@ export default function RoomShop({
   }, [active, hasReturnCard, productId, returnTarget]);
 
   function update(changes: Partial<ShopFilters>) {
-    setLimit(24);
     onFiltersChange({ ...filters, ...changes });
   }
 
-  async function toggleFavorite(id: string) {
+  const toggleFavorite = useCallback(async (id: string) => {
     if (!favorites || favoriteMutation.current) return;
     const next = new Set(favorites);
     if (next.has(id)) next.delete(id);
@@ -330,7 +347,7 @@ export default function RoomShop({
     } finally {
       favoriteMutation.current = false;
     }
-  }
+  }, [favorites, owner, onNotice]);
 
   function saveCart(next: CartLine[]) {
     setCart(next);
@@ -498,7 +515,7 @@ export default function RoomShop({
     }
   }
 
-  function purchaseButton(product: Product) {
+  function purchaseButton(product: Product, compact = false) {
     const shortage = product.price - balance;
     const bought = recent === product.id;
     const loading = pending === product.id;
@@ -510,16 +527,18 @@ export default function RoomShop({
           className="button small secondary shop-cart-add"
           disabled={busy || cartChecking}
           aria-label={`${inCart ? 'Ещё добавить в корзину' : 'Добавить в корзину'}: ${product.name}`}
+          title={inCart ? 'Добавить ещё' : 'В корзину'}
           onClick={() => addToCart(product)}
         >
           <ShoppingCart size={16} aria-hidden="true" />
-          {inCart ? 'Ещё' : 'В корзину'}
+          {!compact && (inCart ? 'Ещё' : 'В корзину')}
         </button>
         <button
           type="button"
           className={shortage > 0 ? "button small secondary shop-buy" : "button small primary shop-buy"}
           disabled={busy || !!pending || bought || cartChecking}
           aria-disabled={shortage > 0 || undefined}
+          aria-label={compact && loading ? "Покупаем…" : compact && shortage > 0 ? `Не хватает ${shortage} монет` : undefined}
           title={shortage > 0 ? `Нужно ещё ${shortage} монет` : undefined}
           onClick={(e) =>
             shortage > 0
@@ -532,11 +551,11 @@ export default function RoomShop({
           {loading ? (
             <>
               <i className="shop-spinner" />
-              Покупаем…
+              {!compact && 'Покупаем…'}
             </>
           ) : bought ? (
             'Куплено ✓'
-          ) : shortage > 0 ? (
+          ) : shortage > 0 && !compact ? (
             <>
               Не хватает {shortage}
               <progress aria-label="Накоплено монет" value={balance} max={product.price} />
@@ -544,7 +563,7 @@ export default function RoomShop({
           ) : (
             <>
               Купить
-              <Plus size={16} aria-hidden="true" />
+              {!compact && <Plus size={16} aria-hidden="true" />}
             </>
           )}
         </button>
@@ -603,13 +622,6 @@ export default function RoomShop({
 
   const favoriteCount = products.filter((product) => favorites?.has(product.id)).length;
   const activeFilters: { key: keyof ShopFilters; label: string; clear: Partial<ShopFilters> }[] = [];
-  if (search) activeFilters.push({ key: 'search', label: `Поиск «${search}»`, clear: { search: '' } });
-  if (category)
-    activeFilters.push({
-      key: 'category',
-      label: selectedCategory!.label,
-      clear: { category: '', game: '' },
-    });
   if (collection === 'gaming' && game) activeFilters.push({ key: 'game', label: game, clear: { game: '' } });
   if (filters.size) activeFilters.push({ key: 'size', label: filters.size, clear: { size: undefined } });
   if (filters.minPrice != null || filters.maxPrice != null)
@@ -630,21 +642,9 @@ export default function RoomShop({
           .join(', ') || 'Подборки',
       clear: { category, collection: '', game: '' },
     });
-  if (newOnly) activeFilters.push({ key: 'newOnly', label: 'Новинки', clear: { category, newOnly: false } });
-  if (favoritesOnly)
-    activeFilters.push({ key: 'favoritesOnly', label: 'Избранное', clear: { favoritesOnly: false } });
   if (affordableOnly)
     activeFilters.push({ key: 'affordableOnly', label: 'Хватает монет', clear: { affordableOnly: false } });
-  if (sort !== defaultShopFilters.sort)
-    activeFilters.push({
-      key: 'sort',
-      label: sortOptions.find((option) => option.value === sort)!.label,
-      clear: { sort: defaultShopFilters.sort },
-    });
-  const fresh = products
-    .filter((p) => p.isNew)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 8);
+  const canReset = activeFilters.length > 0 || search || category || newOnly || favoritesOnly || sort !== defaultShopFilters.sort;
   const selected = products.find((p) => p.id === quick);
   const sequence = visibleProducts.some((p) => p.id === quick) ? visibleProducts : products;
   const index = sequence.findIndex((p) => p.id === quick);
@@ -654,20 +654,19 @@ export default function RoomShop({
   };
   function reset() {
     setDraft(null);
-    setLimit(24);
     onFiltersChange(defaultShopFilters);
   }
-  function card(product: WorkshopProduct, shelf = false) {
+  function card(product: WorkshopProduct) {
     return (
       <ShopCard
         key={product.id}
         product={product}
         favorite={favoriteButton(product)}
-        purchase={purchaseButton(product)}
+        purchase={purchaseButton(product, true)}
         owned={ownedCounts.get(product.id) ?? 0}
         title={
           <Link
-            id={shelf ? undefined : shopCardId(product.id)}
+            id={shopCardId(product.id)}
             href={
               shopHref(filters) +
               (shopHref(filters).includes('?') ? '&' : '?') +
@@ -686,30 +685,25 @@ export default function RoomShop({
       />
     );
   }
-  const categoryChips = [
-    { value: '', label: 'Все', amount: products.length, icon: '✦' },
-    ...(workshop.data?.settings.showNew
-      ? [{ value: 'new', label: 'Новинки', amount: products.filter((p) => p.isNew).length, icon: '✧' }]
-      : []),
-    ...categoryOptions.slice(1).map((option) => ({
-      ...option,
-      amount: products.filter((p) => p.categoryId === option.value).length,
-      icon: workshop.data?.categories.find((c) => c.id === option.value)?.icon || '◆',
-    })),
+  const catalogCategories = [
+    categoryOptions[0],
+    ...(workshop.data?.settings.showNew || newOnly ? [{ value: 'new', label: 'Новинки' }] : []),
+    ...categoryOptions.slice(1),
   ];
-  const enabledBlocks = workshop.data?.settings.blocks ?? [];
+  const categoryTags = category
+    ? [...new Set(products.filter((product) => product.categoryId === category).flatMap((product) => interestTags[product.id] ?? []))]
+    : [];
   return (
     <section className="shop-showcase" aria-labelledby="shop-title">
       <header className="shop-heading">
-        <div>
-          <h1 id="shop-title">Магазин</h1><p>Мебель, свет и декор для твоей комнаты.</p></div>
+        <div><span className="shop-eyebrow">СОБЕРИ СВОЁ ПРОСТРАНСТВО</span><h1 id="shop-title">Магазин</h1><p>Маленькие детали для большой истории.</p></div>
         <div className="shop-heading-actions">
           <button
             type="button"
             className="button secondary"
             onClick={() => cartPanel.current?.showModal()}
           >
-            <ShoppingCart size={18} /> Корзина <b>{cartCount}</b>
+            <ShoppingCart size={18} aria-hidden="true" /> Корзина {cartCount > 0 && <b>{cartCount}</b>}
           </button>
           <button
             type="button"
@@ -717,13 +711,12 @@ export default function RoomShop({
             aria-pressed={favoritesOnly}
             onClick={() => update({ favoritesOnly: !favoritesOnly })}
           >
-            <Heart size={18} fill={favoritesOnly ? 'currentColor' : 'none'} /> Избранное{' '}
-            <b>{favoriteCount}</b>
+            <Heart size={18} fill={favoritesOnly ? 'currentColor' : 'none'} aria-hidden="true" />
+            Избранное {favoriteCount > 0 && <b>{favoriteCount}</b>}
           </button>
-          <span className="shop-heading-wallet" ref={wallet}>
-            <small>Твои монеты</small>
+          <span className="shop-heading-wallet" ref={wallet} title="Твои монеты">
             <strong key={balance}>
-              <Coins size={18} />
+              <Coins size={17} aria-label="Монеты" />
               {balance}
             </strong>
           </span>
@@ -737,9 +730,9 @@ export default function RoomShop({
               ref={field}
               type="search"
               aria-label="Поиск товаров"
-              placeholder="Найти мебель, свет или декор"
+              placeholder="Поиск по магазину"
               value={search}
-              onChange={(e) => { setDraft(e.target.value); setLimit(24); }}
+              onChange={(e) => setDraft(e.target.value)}
             />
             {search ? (
               <button
@@ -757,85 +750,48 @@ export default function RoomShop({
               <kbd>/</kbd>
             )}
           </div>
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => filtersPanel.current?.showModal()}
-          >
-            <SlidersHorizontal size={16} />
-            Фильтры{activeFilters.length > 0 && <b>{activeFilters.length}</b>}
-          </button>
           <Select
             aria-label="Порядок товаров"
             value={sort}
             options={sortOptions}
             onValueChange={(value) => update({ sort: value as ShopFilters['sort'] })}
           />
-          <div className="shop-density" role="group" aria-label="Размер карточек">
-            <button type="button" aria-pressed={!compact} onClick={() => setCompact(false)}>
-              Крупно
-            </button>
-            <button type="button" aria-pressed={compact} onClick={() => setCompact(true)}>
-              Компактно
-            </button>
-          </div>
-        </div>
-        <div className="shop-category-rail">
           <button
             type="button"
-            className="shop-rail-arrow"
-            aria-label="Категории влево"
-            onClick={() => categories.current?.scrollBy({ left: -240, behavior: 'smooth' })}
+            className="button secondary shop-filter-trigger"
+            aria-label={activeFilters.length ? `Фильтры · ${activeFilters.length}` : 'Фильтры'}
+            onClick={() => filtersPanel.current?.showModal()}
           >
-            <ChevronLeft size={18} />
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            <span>Фильтры</span>
+            {activeFilters.length > 0 && <b>{activeFilters.length}</b>}
           </button>
-          <div
-            className="shop-category-chips"
-            ref={categories}
-            role="group"
-            aria-label="Категории"
-            onKeyDown={(event) => {
-              if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-              const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
-              const at = buttons.indexOf(event.target as HTMLButtonElement);
-              if (at < 0) return;
-              event.preventDefault();
-              buttons[(at + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length]?.focus();
-            }}
-          >
-            {categoryChips.map((chip) => (
+        </div>
+        <div className="shop-category-tabs" role="group" aria-label="Категории магазина">
+          {catalogCategories.map(option=><button key={option.value} type="button"
+            aria-pressed={option.value === (newOnly ? 'new' : category)}
+            onClick={()=>update({category:option.value==='new'?'':option.value,newOnly:option.value==='new',game:''})}>
+            {option.value ? option.label : 'Все вещи'}<span>{option.value==='new'?products.filter(product=>product.isNew).length:option.value?products.filter(product=>product.categoryId===option.value).length:products.length}</span>
+          </button>)}
+        </div>
+        {categoryTags.length > 0 && (
+          <div className="interest-subcategories" role="group" aria-label="Темы категории">
+            {categoryTags.map((tag) => (
               <button
-                key={chip.value}
                 type="button"
+                key={tag}
                 className="shop-filter-chip"
-                aria-pressed={newOnly ? chip.value === 'new' : category === chip.value}
-                onClick={() =>
-                  update({
-                    category: chip.value === 'new' ? '' : chip.value,
-                    newOnly: chip.value === 'new',
-                    game: '',
-                  })
-                }
+                aria-pressed={search === tag}
+                onClick={() => {
+                  setDraft(null);
+                  update({ search: search === tag ? '' : tag });
+                }}
               >
-                <span aria-hidden="true">{chip.icon}</span>
-                {chip.label}
-                <small>{chip.amount}</small>
+                {tag}
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="shop-rail-arrow"
-            aria-label="Категории вправо"
-            onClick={() => categories.current?.scrollBy({ left: 240, behavior: 'smooth' })}
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
-        {category && <div className="interest-subcategories" aria-label="Темы категории">
-          {Array.from(new Set(products.filter(p=>p.categoryId===category).flatMap(p=>interestTags[p.id]??[]))).map(tag=>
-            <button type="button" key={tag} className="shop-filter-chip" aria-pressed={search===tag} onClick={()=>{setDraft(null);update({search:search===tag?'':tag});}}>{tag}</button>)}
-        </div>}
+        )}
       </section>
       <dialog
         ref={filtersPanel}
@@ -1059,69 +1015,21 @@ export default function RoomShop({
           )}
         </div>
       </dialog>
-      {!activeFilters.length && enabledBlocks.includes('Новинки') && !!fresh.length && (
-        <section className="shop-feature">
-          <h2>Новинки</h2>
-          <div className="shop-horizontal">{fresh.map((p) => card(p, true))}</div>
-        </section>
-      )}
-      {!activeFilters.length && enabledBlocks.includes('Коллекции') && !!groups.length && (
-        <section className="shop-feature shop-collections-strip">
-          <h2>Подборки</h2>
-          <div className="shop-horizontal">
-            {groups.map((group) => (
-              <button
-                key={group.id}
-                type="button"
-                className="shop-collection-tile"
-                onClick={() => {
-                  update({ collection: group.id, game: '' });
-                  requestAnimationFrame(() =>
-                    results.current?.scrollIntoView({
-                      block: 'start',
-                      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-                    }),
-                  );
-                }}
-              >
-                <span className="shop-mosaic">
-                  {group.cover ? (
-                    <img src={group.cover} loading="lazy" alt="" width={192} height={96} />
-                  ) : (
-                    products
-                      .filter((p) => p.collectionId === group.id)
-                      .slice(0, 2)
-                      .map((p) => <FurniturePreview key={p.id} product={p} />)
-                  )}
-                </span>
-                <span className="shop-collection-label"><strong>{group.name}</strong>
-                <small>
-                  Вещей: {products.filter((p) => p.collectionId === group.id).length}
-
-                </small></span><ArrowRight size={16} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-      <section ref={results} className="shop-results" aria-labelledby="shop-results-title">
+      <section className="shop-results" aria-labelledby="shop-results-title">
         <div className="shop-results-toolbar">
-          <h2 id="shop-results-title" tabIndex={-1}>{activeFilters.length ? 'Результаты' : 'Все вещи'}</h2>
+          <h2 id="shop-results-title" tabIndex={-1}>{favoritesOnly ? 'Избранное' : newOnly ? 'Новинки' : selectedCategory?.value ? selectedCategory.label : 'Каталог'}</h2>
           <p className="search-count" role="status">
-            Найдено: <b key={visibleProducts.length}>{visibleProducts.length}</b>
+            Товаров: {visibleProducts.length}
           </p>
         </div>
-        {!!activeFilters.length && (
+        {canReset && (
           <div className="shop-active-filters" aria-label="Активные фильтры">
             {activeFilters.map((tag) => (
               <button
                 key={tag.key}
                 className="shop-filter-chip"
                 aria-label={`Убрать: ${tag.label}`}
-                onClick={() => {
-                  if (tag.key === 'search') setDraft(null);
-                  update(tag.clear);
-                }}
+                onClick={() => update(tag.clear)}
               >
                 {tag.label}
                 <X size={14} />
@@ -1150,38 +1058,18 @@ export default function RoomShop({
           </div>
         ) : (
           <>
-            <div className="product-grid" data-compact={compact}>
+            <div className="product-grid">
               {visibleProducts
-                .slice(
-                  0,
-                  Math.max(
-                    limit,
-                    returnTarget
-                      ? visibleProducts.findIndex((p) => shopCardId(p.id) === returnTarget) + 1
-                      : 0,
-                  ),
-                )
+                .slice(0, renderedCount)
                 .map((p) => card(p))}
             </div>
-            {limit < visibleProducts.length && (
-              <button
-                type="button"
-                className="button secondary shop-load"
-                onClick={() => setLimit((n) => n + 24)}
-              >
-                Показать ещё · {Math.min(24, visibleProducts.length - limit)}
-              </button>
-            )}
+            <div ref={loadMore} className="shop-scroll-status" role="status" aria-live="polite">
+              {renderedCount < visibleProducts.length ? <><i className="shop-spinner"/>Подгружаем вещи…</> : <>Все вещи перед тобой <span>· {visibleProducts.length}</span></>}
+            </div>
           </>
         )}
       </section>
 
-      {!activeFilters.length && enabledBlocks.includes('Новинки') && !!fresh.length && (
-        <section className="shop-feature">
-          <h2>Новинки</h2>
-          <div className="shop-horizontal">{fresh.map((p) => card(p, true))}</div>
-        </section>
-      )}
       <dialog
         ref={drawer}
         className="shop-dialog shop-preview-dialog"

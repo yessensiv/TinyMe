@@ -1,4 +1,5 @@
 "use client";
+import { useEffect } from 'react';
 import { BookOpen, Footprints, Headphones, Monitor, Armchair, Sprout, UserRound, Sparkles, Shirt, ChevronDown } from 'lucide-react';
 import type { Item } from '@/domain/model';
 import { residentTargets, type ResidentAction, type ResidentMode } from '@/domain/resident';
@@ -14,6 +15,7 @@ type Props = {
   motion: boolean; reduced: boolean; onEnableMotion: () => void;
   onMode: (mode: ResidentMode) => void; onAction: (action: ResidentAction) => void;
   onStyle: () => void; styleReady: boolean;
+  atmosphereOpen?: boolean; onOpen?: () => void;
 };
 const activities = [
   { action: 'work', label: 'За компьютер', icon: Monitor },
@@ -25,9 +27,10 @@ const activities = [
 ] as const;
 export default function ResidentPanel(p: Props) {
   const panel = useFloatingPanel<HTMLDetailsElement>();
+  useEffect(() => { if (p.atmosphereOpen) panel.ref.current?.removeAttribute('open'); }, [p.atmosphereOpen, panel.ref]);
   const status = p.mode === 'hidden' ? 'Житель скрыт' : p.disabled ? 'Ждёт, пока закончишь обустройство' :
     p.mode === 'paused' ? 'На паузе' : !p.motion ? `${p.status} · без анимации` : p.status;
-  return <details ref={panel.ref} style={panel.style} data-dragging={panel.dragging} className="resident-panel resident-growth-panel floating-room-panel" aria-label="Житель комнаты">
+  return <details ref={panel.ref} style={panel.style} data-dragging={panel.dragging} onToggle={event=>{if(event.currentTarget.open)p.onOpen?.();}} className="resident-panel resident-growth-panel floating-room-panel" aria-label="Житель комнаты">
     <summary className="resident-heading">
       <div className="resident-avatar" aria-hidden="true"><UserRound size={22} strokeWidth={1.75}/></div>
       <div className="resident-name"><strong>Житель комнаты</strong><span role="status" aria-live="polite">{status}</span></div>

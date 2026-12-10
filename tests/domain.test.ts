@@ -75,9 +75,9 @@ test("listening threshold includes short tracks", () => {
   assert.equal(listenThreshold(180), 30);
   assert.equal(listenThreshold(20), 10);
 });
-test("catalog contains 65 unique products and valid positive prices", () => {
-  assert.equal(catalog.length, 65);
-  assert.equal(new Set(catalog.map((p) => p.id)).size, 65);
+test("catalog contains 72 unique products and valid positive prices", () => {
+  assert.equal(catalog.length, 72);
+  assert.equal(new Set(catalog.map((p) => p.id)).size, 72);
   assert.ok(catalog.every((p) => p.price > 0));
 });
 

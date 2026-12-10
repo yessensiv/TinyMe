@@ -1,4 +1,4 @@
-import { validProductId } from './model';
+import { productKinds, validProductId } from './model';
 import { validWorkshopImage } from './workshop';
 import type { Studio } from './studio';
 export type Transfer = Pick<Studio, 'version' | 'items' | 'categories' | 'collections'>;
@@ -82,25 +82,7 @@ export function importCatalog(raw: string, csv = false): Transfer {
       i.w > 12 ||
       i.h > 8 ||
       !['floor', 'wall', 'rug'].includes(i.surface) ||
-      ![
-        'desk',
-        'chair',
-        'bed',
-        'lamp',
-        'plant',
-        'rug',
-        'shelf',
-        'art',
-        'sofa',
-        'record',
-        'armchair',
-        'coffee-table',
-        'dresser',
-        'ottoman',
-        'vase',
-        'books',
-        'collectible',
-      ].includes(i.kind)
+      !productKinds.includes(i.kind)
     )
       throw Error('Проверь параметры и связи вещи «' + i.name + '».');
   return data;

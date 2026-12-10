@@ -25,6 +25,13 @@ test('login accepts email or case-insensitive login, including existing shorter 
   assert.equal(validateCredentials({ identity: ' A@Example.com ', password: 'oldpass' }, false).identity, 'a@example.com');
   assert.throws(() => validateCredentials({ identity: 'bad login', password: 'x' }, false));
 });
+test('cloud compatibility API uses the same email and name as the room login', () => {
+  const { username, ...input } = registration;
+  assert.equal(validateCredentials(input, true, 'email').name, 'Алиса');
+  assert.equal(validateCredentials({ email: input.email, password: input.password }, false, 'email').identity, 'alice@example.com');
+  assert.throws(() => validateCredentials({ identity: username, password: input.password }, false, 'email'), /INVALID_IDENTITY/);
+  assert.throws(() => validateCredentials({ ...input, confirm: '' }, true, 'email'), /PASSWORD_MISMATCH/);
+});
 test('auth route rejects malformed, cross-origin and oversized requests before accessing backend', async () => {
   const context = { params: Promise.resolve({ action: 'register' }) };
   const send = (body: string, headers: Record<string,string> = {}) => POST(new Request('http://localhost:3000/api/auth/register', {

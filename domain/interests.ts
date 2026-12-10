@@ -1,3 +1,5 @@
+import { moderateComments, type AuthorAction, type AuthorMarks } from './comment-moderation';
+
 export const interestTypes: Record<string, string[]> = {
   'Кино и ТВ': ['Фильм', 'Мультфильм', 'Аниме', 'Сериал', 'Телепередача'],
   Спорт: ['Футбол', 'Баскетбол', 'Хоккей', 'Теннис', 'Скейтбординг'],
@@ -27,7 +29,13 @@ export type Interest = {
   track: string;
   trackId?: string;
 };
-export type ResponseNote = {
+export type ResponseNote = AuthorMarks & {
+  created?: string;
+  parentId?: string | null;
+  authorPublic?: boolean;
+  likeCount?: number;
+  likedByMe?: boolean;
+  localLikes?: string[];
   id: string;
   entry: string;
   author: string;
@@ -42,15 +50,19 @@ export type ShelfData = {
   responses: ResponseNote[];
 };
 export type ShelfAction =
+  | (AuthorAction & { entry: string })
   | { type: 'save'; entry: Interest }
   | { type: 'visit'; owner: string }
   | { type: 'visibility'; category: string; shared: boolean }
+  | { type: 'commentLike'; entry: string; commentId: string; active: boolean }
+  | { type: 'removeComment'; entry: string; commentId: string }
   | {
       type: 'reply' | 'like';
       id: string;
       entry: string;
       body: string;
       active?: boolean;
+      parentId?: string;
     };
 export type Credit = {
   owner: string;
@@ -93,6 +105,7 @@ export function readShelf(
   actor: string,
   owner: string,
   published: boolean,
+  authorIsPublic: (id: string) => boolean = () => false,
 ): ShelfData {
   const entries = store.entries.filter(
     (e) => e.owner === owner && (actor === owner || (published && e.shared)),
@@ -104,7 +117,8 @@ export function readShelf(
       related: ids.has(e.related) ? e.related : '',
       ...(actor === owner ? {} : { trackId: undefined }),
     })),
-    responses: store.responses.filter((r) => ids.has(r.entry)),
+    responses: store.responses.filter((r) => ids.has(r.entry)).map(({localLikes = [], ...r}) =>
+      ({ ...r, authorPublic: authorIsPublic(r.author), likeCount: localLikes.length, likedByMe: localLikes.includes(actor) })),
   };
 }
 export const defaultRewards = { visit: 1, like: 1, reply: 1, save: 5 };
@@ -169,6 +183,26 @@ export function applyShelf(
     const e = store.entries.find((row) => row.id === action.entry);
     if (!e || (actor !== e.owner && !(e.shared && published(e.owner))))
       throw Error('Запись больше недоступна.');
+    if (action.type === 'authorComment') {
+      if (e.owner !== actor) throw Error('Только автор записи может управлять комментариями.');
+      moderateComments(store.responses, c => c.entry === e.id && !c.liked, action);
+      return 0;
+    }
+    const comment = (id: string) => store.responses.find(r => r.entry === e.id && !r.liked && r.id === id);
+    if (action.type === 'removeComment' || action.type === 'commentLike') {
+      const target = comment(action.commentId);
+      if (!target) throw Error('Комментарий недоступен.');
+      if (action.type === 'removeComment') {
+        if (target.author !== actor) throw Error('Можно удалить только свой комментарий.');
+        store.responses = store.responses.filter(r => r !== target);
+        for (const r of store.responses) if (r.parentId === target.id) delete r.parentId;
+      } else {
+        target.localLikes = (target.localLikes ?? []).filter(id => id !== actor);
+        if (action.active) target.localLikes.push(actor);
+      }
+      return 0;
+    }
+    if (action.type === 'reply' && action.parentId && !comment(action.parentId)) throw Error('Исходный комментарий недоступен.');
     const like = action.type === 'like';
     if (like && action.active === false) {
       store.responses = store.responses.filter(
@@ -187,12 +221,14 @@ export function applyShelf(
     if (!like && (!action.body.trim() || action.body.length > 1000))
       throw Error('Напиши до 1000 символов.');
     store.responses.push({
+      created: new Date(now).toISOString(),
       id: action.id,
       author: actor,
       name,
       entry: e.id,
       body: like ? '' : action.body.trim(),
       liked: like,
+      ...(action.type === 'reply' && action.parentId ? {parentId: action.parentId} : {}),
     });
     if (actor === e.owner) return 0;
     target = e.id;

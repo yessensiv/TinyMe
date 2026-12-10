@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
-import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
+import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Plus, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
+import CommentThread from '@/components/CommentThread';
+import SocialInbox from '@/components/SocialInbox';
 import FurniturePreview from '@/components/FurniturePreview';
 import { shopProductPath } from '@/domain/shop';
 import { ratingFor, type Review, type CommunityState } from '@/domain/community';
@@ -13,6 +15,8 @@ import { useCommunitySession } from './community-session';
 import { Catalog, CatalogBackLink, CatalogHeading, CommunityPage, ProfilePage, SelectionPage } from './workspace';
 import { AddToSelection } from './editors';
 import workspace from './workspace.module.css';
+import profileStyles from './profile.module.css';
+import ProfileAvatar from './profile-avatar';
 
 import styles from './community.module.css';
 import item from './product.module.css';
@@ -28,9 +32,9 @@ function author(model: Model, id: string) {
   return visibleProfile(model, id)?.name ?? (id === model.actor?.id ? model.actor.name : 'Пользователь');
 }
 
-function Author({ model, id, avatar = false }: { model: Model; id: string; avatar?: boolean }) {
-  const name = author(model, id);
-  const content = <>{avatar && <span className={styles.avatar} aria-hidden="true">{name.slice(0, 1)}</span>}{name}</>;
+function Author({ model, id, avatar = false, postingName }: { model: Model; id: string; avatar?: boolean; postingName?: string }) {
+  const name = visibleProfile(model,id)?.name || postingName || author(model, id);
+  const content = <>{avatar && <ProfileAvatar name={name} src={visibleProfile(model,id)?.avatar} size={36}/>}<span>{name}</span></>;
   const className = avatar ? styles.author : undefined;
   return id === model.actor?.id || visibleProfile(model, id)
     ? <Link className={className} href={path('/profiles', id)}>{content}</Link>
@@ -50,7 +54,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
       router.replace(path('/profiles', model.actor.id));
     }
   }, [view, model.actor, router]);
-  return <main className={`${styles.page} ${workspace.workspace}`}>
+  return <main className={`${styles.page} ${workspace.workspace} ${view==='profile'?profileStyles.surface:''}`}>
     <header className={`${styles.header} ${workspace.navigation}`}>
       <Link href="/" className={styles.brand} aria-label="TinyMe, главная">tiny me<span>.</span></Link>
       <nav aria-label="Разделы TinyMe">
@@ -60,6 +64,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
         {canOpenStudioSection(access, 'overview') && <Link className={workspace.adminLink} href="/admin">Мастерская</Link>}
       </nav>
       <div className={workspace.navigationActions}>
+        {model.actor && model.cloud && <SocialInbox key={model.actor.id}/>}
         {model.ready && !model.actor && <Link className={workspace.loginLink} href={{ pathname: '/login', query: { next: pathname } }}>Войти</Link>}
         <Link className={`${styles.roomLink} ${workspace.roomLink}`} href="/room"><DoorOpen size={17} aria-hidden="true"/>В комнату</Link>
       </div>
@@ -77,6 +82,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
   </main>;
 }
 function ProductPage({model,id}:{model:Model;id:string}){
+  const [writeReview,setWriteReview]=useState(false);
   const p=model.state.products.find(p=>p.id===id&&!p.archived);
   const own=model.state.reviews.find(r=>r.productId===id&&r.userId===model.actor?.id);
   if(!p)return <Empty title="Вещь не найдена" text="Возможно, она больше не доступна в каталоге."/>;
@@ -90,7 +96,7 @@ function ProductPage({model,id}:{model:Model;id:string}){
         <FurniturePreview product={p}/>
       </div>
       <div className={item.info}>
-        <span className={item.category}>{p.category}</span>{p.collectionTitle && <span className={item.category}>{p.collectionTitle}</span>}
+        <div className={item.breadcrumb}><span className={item.category}>{p.category}</span>{p.collectionTitle && <><span aria-hidden="true">/</span><span className={item.category}>{p.collectionTitle}</span></>}</div>
         <h1>{p.name}</h1>
         <a className={item.ratingLink} href="#reviews"><Rating state={model.state} id={id}/></a>
         <p>{p.description}</p>
@@ -102,15 +108,18 @@ function ProductPage({model,id}:{model:Model;id:string}){
           <Link href={shopProductPath(id)} className={styles.primary}><ShoppingBag size={16} aria-hidden="true"/>Открыть в магазине</Link>
           <AddToSelection model={model} productId={id}/>
         </div>
-        <div className={item.actions}><a href="#reviews" className={styles.quiet}><MessageCircle size={16}/>{model.actor ? own ? 'Мой отзыв' : 'Оставить отзыв' : 'К отзывам'}</a><ShareButton/></div>
+        <div className={item.actions}><a href={model.actor?'#write-review':'#reviews'} onClick={()=>setWriteReview(true)} className={styles.quiet}><MessageCircle size={16}/>{model.actor ? own ? 'Мой отзыв' : 'Оставить отзыв' : 'К отзывам'}</a><ShareButton/></div>
       </div>
     </section>
-    <section id="reviews" className={item.feedback}><h2>Отзывы <span>{reviews.length}</span></h2>
-      {model.actor&&<ReviewForm key={own?`${own.id}:${own.rating}:${own.text}`:id} model={model} productId={id} existing={own}/>}
+    <section id="reviews" className={item.feedback}>
+      <aside className={item.reviewSummary}><span>ОПЫТ УЧАСТНИКОВ</span><h2>Отзывы <span>{reviews.length}</span></h2>
+        {reviews.length>0?<><strong>{ratingFor(model.state,id).average.toFixed(1)}<small>/ 5</small></strong><p>Оценки тех, кто уже нашёл место для этой вещи в своей комнате.</p></>:<p>Пока без оценок. Поделись первым впечатлением — это поможет другим выбрать.</p>}
+      </aside><div className={item.reviewBody}>
+      {model.actor&&<details id="write-review" className={item.reviewEditor} open={writeReview} onToggle={event=>setWriteReview(event.currentTarget.open)}><summary><MessageCircle size={16}/>{own?'Редактировать мой отзыв':'Поделиться впечатлением'}<Plus size={15}/></summary><ReviewForm key={own?`${own.id}:${own.rating}:${own.text}`:id} model={model} productId={id} existing={own}/></details>}
       {reviews.length > 0 && <div className={styles.reviews}>{reviews.map(review =>
         <ReviewCard key={review.id} model={model} review={review}/>)}</div>}
-      {!reviews.length && <p className={styles.muted}>У этой вещи пока нет отзывов.</p>}
-    </section></article>;
+      {!reviews.length && <div className={item.noReviews}><Star size={25}/><h3>История только начинается</h3><p>Здесь появятся впечатления и обсуждения участников.</p></div>}
+    </div></section></article>;
 }
 function ReviewForm({model,productId,existing}:{model:Model;productId:string;existing?:Review}){
   const [rating,setRating]=useState(existing?.rating??5),[body,setBody]=useState(existing?.text??''),[saved,setSaved]=useState(false);
@@ -125,7 +134,7 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
     {product && !product.archived && <Link className={styles.reviewProduct} href={path('/catalog',product.id)}>
       <FurniturePreview product={product}/><span><small>Отзыв о вещи</small><strong>{product.name}</strong></span><ArrowUpRight size={16}/>
     </Link>}
-    <div className={styles.between}><Author model={model} id={r.userId} avatar/><time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleDateString('ru-RU')}</time></div>
+    <div className={styles.between}><Author model={model} id={r.userId} postingName={r.name} avatar/><time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleDateString('ru-RU')}</time></div>
     <div className={styles.rating} aria-label={r.rating+' из 5'}>{'★'.repeat(r.rating)}{'☆'.repeat(5-r.rating)}</div>
     <p className={styles.bodyText}>{r.text}</p>
     <div className={styles.actions}>
@@ -141,6 +150,16 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
         </li>)}</ul>
       </details>}
       <span><MessageCircle size={16}/>Ответы · {comments.length}</span>{!readOnly&&r.userId===model.actor?.id&&<button type="button" disabled={model.busy} onClick={()=>{if(confirm('Удалить отзыв и комментарии к нему?'))void model.act({type:'deleteReview',id:r.id});}}><Trash2 size={15}/>Удалить отзыв</button>}</div>
-    <div className={styles.comments}>{comments.map(c=><div className={styles.comment} key={c.id}><Author model={model} id={c.userId}/><p className={styles.bodyText}>{c.text}</p>{!readOnly&&c.userId===model.actor?.id&&<button type="button" className={styles.quiet} disabled={model.busy} onClick={()=>void model.act({type:'deleteComment',id:c.id})}>Удалить</button>}</div>)}{!readOnly&&model.actor&&<form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const body=String(new FormData(form).get('body')??'');void model.act({type:'comment',id:browserId(),reviewId:r.id,text:body}).then(ok=>{if(ok)form.reset();});}}><label><span className={styles.srOnly}>Комментарий к отзыву</span><input name="body" required maxLength={1000} disabled={model.busy} placeholder="Ответить на отзыв…"/></label><button className={styles.quiet} disabled={model.busy}>Отправить</button></form>}</div>
+    <CommentThread key={r.id} viewer={model.actor?.id} readOnly={readOnly} busy={model.busy}
+      ownerId={r.userId} ownerName={r.name} onAuthorAction={action=>void model.act({...action,reviewId:r.id})}
+      comments={comments.sort((a,b) => a.createdAt.localeCompare(b.createdAt)).map(c => ({
+        id:c.id, author:c.userId, name:visibleProfile(model,c.userId)?.name || c.name || author(model,c.userId),
+        body:c.text, created:c.createdAt, parentId:c.parentId, pinned:c.pinned, authorHeart:c.authorHeart, publicProfile:!!visibleProfile(model,c.userId)?.public,avatar:visibleProfile(model,c.userId)?.avatar,
+        likeCount:c.likes?.length ?? 0, likedByMe:!!model.actor && !!c.likes?.includes(model.actor.id),
+      }))}
+      onPost={(text,parentId) => model.act({type:'comment',id:browserId(),reviewId:r.id,text,parentId})}
+      onLike={(commentId,active) => void model.act({type:'commentLike',commentId,active})}
+      onRemove={id => void model.act({type:'deleteComment',id})}/>
+
   </article>;
 }

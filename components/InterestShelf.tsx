@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { coinLabel } from '@/lib/notification-events';
 import dynamic from 'next/dynamic';
@@ -13,11 +13,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Disc3,
+  Gamepad2,
   GitFork,
   Heart,
   LibraryBig,
   LockKeyhole,
-  MessageCircle,
   Pencil,
   Plus,
   Share2,
@@ -33,6 +33,7 @@ import {
 import { browserId } from '@/lib/browser-id';
 import { changeShelf, loadShelf, shelfChanged } from '@/lib/interest-shelves';
 import InterestMap from './InterestMap';
+import CommentThread from './CommentThread';
 import styles from './interest-shelf.module.css';
 
 type Place = { id: string; name: string };
@@ -48,6 +49,7 @@ type Props = {
   tracks?: Place[];
   onPlay?: (id: string) => void;
   publicView?: boolean;
+  listed?: boolean;
   onGraph?: (open: boolean) => void;
 };
 const tabs: Tab[] = ['Коллекция', 'Дневник', 'Карта связей'];
@@ -73,7 +75,7 @@ function Artifact({entry,interactive=false}:{entry:Interest;interactive?:boolean
   const content=<div className={styles.artifact} data-shape={shape} data-open={back}>
     {shape==='vinyl'&&<i className={styles.disc}/>}
     <div className={styles.face}>
-      <small><span aria-hidden="true">{coverSymbols.get(entry.medium) ?? coverSymbols.get(entry.category)} </span>{entry.medium}</small>
+      <small>{shape === 'cartridge' ? <Gamepad2 size={16} aria-hidden="true"/> : <span aria-hidden="true">{coverSymbols.get(entry.medium) ?? coverSymbols.get(entry.category)} </span>}{entry.medium}</small>
       {shape==='sketch'&&a.photo?.startsWith('data:image/jpeg;base64,')&&<img className={styles.workPhoto} src={a.photo} alt={entry.title}/>}
       <strong>{entry.title}</strong>
       {shape==='ticket'&&(back?<span>{entry.caption||'На обороте пока нет записи.'}</span>:<><span>{[a.date,a.score].filter(Boolean).join(' · ')}</span><i className={styles.teamStripe} style={{background:'linear-gradient(90deg,'+(a.home||'#7c453f')+' 50%, '+(a.away||'#446556')+' 50%)'}}/></>)}
@@ -378,6 +380,7 @@ export default function InterestShelf({
   tracks = [],
   onPlay,
   publicView = false,
+  listed = false,
   onGraph,
 }: Props) {
   const own = !publicView && owner === viewer;
@@ -395,10 +398,11 @@ export default function InterestShelf({
   const [editing, setEditing] = useState<Interest>(),
     [selected, setSelected] = useState(''),
     [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState('');
   useEffect(() => {
     let alive = true,
       version = 0;
+    const params = new URLSearchParams(window.location.search);
+    let linkedEntry = publicView && params.get('comment') ? params.get('entry') : null;
     const load = async () => {
       const v = ++version;
       try {
@@ -407,6 +411,14 @@ export default function InterestShelf({
           setData(next);
           setReady(true);
           setError('');
+          if (linkedEntry) {
+            const entry=next.entries.find(e=>e.id===linkedEntry && e.shared);
+            if (entry && next.responses.some(r=>r.entry===entry.id && r.id===params.get('comment'))) {
+              setSelected(entry.id);
+              setTab(entry.category==='Дневник'?'Дневник':'Коллекция');
+            } else setNotice('Этот комментарий больше недоступен.');
+            linkedEntry=null;
+          }
         }
       } catch (e) {
         if (alive && v === version) {
@@ -441,7 +453,10 @@ export default function InterestShelf({
     setError('');
     try {
       const n = await changeShelf(action);
-      setNotice(n ? 'Сохранено · +' + n + ' ' + coinLabel(n) : 'Сохранено');
+      const message = action.type === 'reply' ? 'Ответ опубликован' :
+        action.type === 'removeComment' ? 'Комментарий удалён' :
+        (action.type === 'like' || action.type === 'commentLike') ? (action.active ? 'Лайк поставлен' : 'Лайк снят') : 'Сохранено';
+      setNotice(n ? message + ' · +' + n + ' ' + coinLabel(n) : message);
       return true;
     } catch (e) {
       setError((e as Error).message);
@@ -466,6 +481,7 @@ export default function InterestShelf({
             e.watched === (status === 'Посмотрел'))),
     )
     .sort((a, b) => b.created.localeCompare(a.created));
+  const filmFilters = (category === 'Все' || category === 'Кино и ТВ') && (!publicView || entries.some(e => e.category === 'Кино и ТВ'));
   const active = entries.find((e) => e.id === selected);
   function browseMood(m:Mood){
     changeTab('Коллекция');setCategory('Кино и ТВ');setStatus('Все');setMood(m);
@@ -477,7 +493,6 @@ export default function InterestShelf({
   }
   const show = (e: Interest) => {
     setSelected(e.id);
-    setReply('');
     setEditing(undefined);
   };
   const newEntry = (related = '') => {
@@ -505,39 +520,45 @@ export default function InterestShelf({
     if (!publicView && (graph || t === 'Карта связей'))
       onGraph?.(t === 'Карта связей');
   };
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      active &&
-      (await act({
-        type: 'reply',
-        id: browserId(),
-        entry: active.id,
-        body: reply,
-      }))
-    )
-      setReply('');
-  };
   return (
     <section
-      className={styles.space}
+      className={[styles.space, publicView ? styles.publicShelf : styles.privateShelf].filter(Boolean).join(' ')}
       aria-label={publicView ? 'Полка комнаты' : 'Увлечения'}
     >
       <header className={styles.header}>
         <div>
           <span className={styles.kicker}>
-            {publicView ? 'Публичная комната' : 'Моя комната'}
+            {publicView && listed ? 'Публичная комната' : 'ТВОЯ ЛИЧНАЯ БИБЛИОТЕКА'}
           </span>
-          <h1>
-            {publicView
-              ? 'На полке'
-              : diary
+          {publicView ? <h2>Комната и полка</h2> : <h1>
+            {diary
                 ? 'Мой дневник'
                 : map
                   ? 'Карта связей'
                   : 'Увлечения'}
-          </h1>
+          </h1>}
+          {!publicView && <p className={styles.shelfSubtitle}>{diary?'Сохраняй моменты, к которым хочется вернуться.':map?'Замечай связи между любимыми историями.':'Фильмы, книги, музыка и всё, что делает тебя тобой.'}</p>}
         </div>
+      {publicView && listed && (
+        <button
+          className={styles.profile}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(
+                location.origin + '/profiles/' + encodeURIComponent(owner),
+              );
+              setNotice('Ссылка на комнату скопирована');
+            } catch {
+              setNotice(
+                location.origin + '/profiles/' + encodeURIComponent(owner),
+              );
+            }
+          }}
+        >
+          <Share2 size={15} />
+          Поделиться комнатой
+        </button>
+      )}
         {own && !editing && (
           <button className={styles.primary} onClick={() => newEntry()}>
             <Plus size={18} />
@@ -561,26 +582,6 @@ export default function InterestShelf({
           />
         </div>
       )}
-      {publicView && (
-        <button
-          className={styles.profile}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(
-                location.origin + '/profiles/' + encodeURIComponent(owner),
-              );
-              setNotice('Ссылка на комнату скопирована');
-            } catch {
-              setNotice(
-                location.origin + '/profiles/' + encodeURIComponent(owner),
-              );
-            }
-          }}
-        >
-          <Share2 size={15} />
-          Поделиться комнатой
-        </button>
-      )}
       <nav className={styles.tabs} aria-label="Разделы увлечений">
         {tabs.map((t, i) => {
           const Icon = [LibraryBig, BookOpen, GitFork][i];
@@ -594,12 +595,13 @@ export default function InterestShelf({
             >
               <Icon size={16} />
               {t}
+              {!publicView && i<2 && <span className={styles.tabCount}>{entries.filter(entry=>i===1?entry.category==='Дневник':entry.category!=='Дневник').length}</span>}
             </button>
           );
         })}
       </nav>
       {error && <p role="alert">{error}</p>}
-      {notice && (
+      {notice && !active?.shared && (
         <p role="status" className={styles.notice}>
           {notice}
         </p>
@@ -622,11 +624,11 @@ export default function InterestShelf({
           }}
         />
       ) : active ? (
-        <article className={styles.detail}>
-          <div className={styles.row}>
+        <article className={`${styles.detail} ${styles.entryDetail}`}>
+          <div className={`${styles.row} ${styles.detailNav}`}>
             <button onClick={() => setSelected('')}>
               <ArrowLeft size={15} />
-              Назад
+              {publicView ? 'Вернуться на полку' : 'Назад'}
             </button>
             {own && (
               <button onClick={() => setEditing(active)}>
@@ -635,6 +637,7 @@ export default function InterestShelf({
               </button>
             )}
           </div>
+          <div className={styles.entryMain}>
           {active.category === 'Дневник' ? (
             <section className={styles.journalPage}>
               <PageDate created={active.created} />
@@ -642,16 +645,16 @@ export default function InterestShelf({
               <p className={styles.handwriting}>{active.caption}</p>
             </section>
           ) : <>
+          <header className={styles.entryHeading}>
+            <div><span>{active.category}</span><PageDate created={active.created}/></div>
+            <h2>{active.title}</h2>
+          </header>
           <div className={styles.stage}>
             <>{shapeOf(active)?<Artifact key={active.id} interactive entry={active}/>:<Cover entry={active}/>}</>{sticker(active)}
-            {active.caption && !['ticket','vinyl'].includes(shapeOf(active)??'') && <blockquote>{active.caption}</blockquote>}
           </div>
-          <div className={styles.row}>
-            <h2>{active.title}</h2>
-            <span>{new Date(active.created).toLocaleDateString('ru-RU')}</span>
-          </div>
+          {active.caption && <p className={styles.entryCaption}>{active.caption}</p>}
           </>}
-          <p>
+          <p className={styles.entryMetadata}>
             {[
               active.medium,
               active.category === 'Кино и ТВ'
@@ -715,6 +718,7 @@ export default function InterestShelf({
                 </button>
               ))}
           </div>
+          </div>
           {active.shared && (
             <section className={styles.thread}>
               <div className={styles.row}>
@@ -749,30 +753,15 @@ export default function InterestShelf({
                   }
                 </button>
               </div>
-              {data.responses
-                .filter((r) => r.entry === active.id && !r.liked)
-                .map((r) => (
-                  <p key={r.id}>
-                    <strong>{r.name}</strong> {r.body}
-                  </p>
-                ))}
-              {viewer && viewer !== 'guest' ? (
-                <form onSubmit={send}>
-                  <input
-                    aria-label="Отклик"
-                    value={reply}
-                    maxLength={1000}
-                    placeholder="Что тебе запомнилось?"
-                    onChange={(e) => setReply(e.target.value)}
-                  />
-                  <button disabled={busy || !reply.trim()}>
-                    <MessageCircle size={16} />
-                    Ответить
-                  </button>
-                </form>
-              ) : (
-                <Link href="/login">Войти для общения</Link>
-              )}
+              <CommentThread key={active.id} viewer={viewer === 'guest' ? undefined : viewer} busy={busy}
+                ownerId={active.owner} onAuthorAction={action=>void act({...action,entry:active.id})}
+                comments={data.responses.filter(r => r.entry === active.id && !r.liked).map(r => ({
+                  ...r, publicProfile: r.authorPublic, likeCount: r.likeCount ?? 0, likedByMe: !!r.likedByMe,
+                }))}
+                onPost={(body,parentId) => act({type:'reply',id:browserId(),entry:active.id,body,parentId})}
+                onLike={(commentId,activeLike) => void act({type:'commentLike',entry:active.id,commentId,active:activeLike})}
+                onRemove={commentId => void act({type:'removeComment',entry:active.id,commentId})}/>
+              {notice && <p role="status" className={styles.notice}>{notice}</p>}
             </section>
           )}
         </article>
@@ -811,7 +800,7 @@ export default function InterestShelf({
                   ))}
                 </select>
               </label>
-              {(category === 'Все' || category === 'Кино и ТВ') && (
+              {filmFilters && (
                 <label>
                   Просмотр
                   <select
@@ -850,7 +839,7 @@ export default function InterestShelf({
                       : 'Опубликовать коллекцию'}
                   </button>
                 )}
-              {(category==='Все'||category==='Кино и ТВ') && <label>Настроение<select value={mood} onChange={e=>setMood(e.target.value as Mood|'')}>
+              {filmFilters && <label>Настроение<select value={mood} onChange={e=>setMood(e.target.value as Mood|'')}>
                 <option value="">Все настроения</option>{cassetteMoods.map(m=><option key={m}>{m}</option>)}</select></label>}
               {shelf && (
                 <button
@@ -920,6 +909,9 @@ export default function InterestShelf({
                       : 'Здесь появятся записи, которыми поделился хозяин.'}
                 </p>
               )}
+              {ready && own && !entries.length && <div className={styles.starterChoices}>
+                {diary?<button type="button" onClick={()=>newEntry()}><Plus size={15}/>Написать первую страницу</button>:[{category:'Кино и ТВ',label:'Любимый фильм',Icon:CassetteTape},{category:'Игры и книги',label:'Книга или игра',Icon:BookOpen},{category:'Музыка',label:'Музыкальная находка',Icon:Disc3}].map(({category,label,Icon})=><button key={category} type="button" onClick={()=>setEditing(blankEntry(owner,browserId(),category))}><Icon size={18}/><span>{label}</span><Plus size={13}/></button>)}
+              </div>}
             </div>
           )}
         </>

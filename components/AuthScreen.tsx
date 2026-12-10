@@ -116,10 +116,8 @@ export default function AuthScreen({ register, next, lead, issue, status, busy, 
           </form>
           <p className={styles.switch}>{register ? 'Уже есть аккаунт?' : 'Впервые в TinyMe?'} <Link href={switchHref}>{register ? 'Войти' : 'Зарегистрироваться'}</Link></p>
           {note && <p className={styles.note}>{note}</p>}
-          {!register && <p className={styles.switch}>
-            <Link href={workshopLogin ? '/login' : '/login?next=%2Fadmin'}>
-              {workshopLogin ? 'Обычный вход' : 'Вход для администратора'}
-            </Link>
+          {workshopLogin && <p className={styles.switch}>
+            <Link href="/login">Обычный вход</Link>
           </p>}
         </section>
         <section className={styles.story} aria-labelledby="auth-story">

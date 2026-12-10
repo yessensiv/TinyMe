@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { validateCredentials } from '@/domain/auth';
+import { emailAuth } from '@/lib/email-auth';
 
 export const runtime = 'nodejs';
 const respond = (data: unknown, status = 200) => Response.json(data, {
@@ -26,22 +27,31 @@ export async function POST(request: Request, context: { params: Promise<{ action
   }
   if (!request.headers.get('content-type')?.startsWith('application/json'))
     return respond({ code: 'INVALID_INPUT' }, 415);
+  const cloud = process.env.NEXT_PUBLIC_COMMUNITY_MODE === 'cloud';
   let credentials;
   try {
     const raw = await request.text();
     if (raw.length > 4096) return respond({ code: 'INVALID_INPUT' }, 413);
-    credentials = validateCredentials(JSON.parse(raw), action === 'register');
+    credentials = validateCredentials(JSON.parse(raw), action === 'register', cloud ? 'email' : 'username');
   } catch (error) {
     return respond({ code: error instanceof SyntaxError ? 'INVALID_INPUT' : (error as Error).message }, 400);
   }
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key || !serviceKey) return respond({ code: 'AUTH_UNAVAILABLE' }, 503);
+  if (!url || !key) return respond({ code: 'AUTH_UNAVAILABLE' }, 503);
   const options = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
   try {
-    const admin = createClient(url, serviceKey, options);
     const client = createClient(url, key, options);
+    if (cloud) {
+      const { identity, password, name, color } = credentials;
+      const { data, error } = await emailAuth(client, identity, password, action === 'register'
+        ? { name, color, redirectTo: origin + '/room' } : undefined);
+      if (error) return respond({ code: error.code || 'AUTH_UNAVAILABLE' }, error.status || 503);
+      return respond({ session: data.session });
+    }
+    if (!serviceKey) return respond({ code: 'AUTH_UNAVAILABLE' }, 503);
+    const admin = createClient(url, serviceKey, options);
     // Shared, atomic database counters survive server restarts. No passwords or raw emails in counters.
     const bucket = createHmac('sha256', serviceKey).update(credentials.identity).digest('hex');
     const { data: allowed, error: limitError } = await admin.rpc('auth_attempt', { p_key: bucket });

@@ -68,6 +68,7 @@ test("dispose during cloud start releases the session without late state updates
 
 test("failed cloud request does not invent time and can restart a fresh session", async () => {
   let count = 0, snapshots = 0;
+  const running: boolean[] = [];
   const session = new BackgroundSession({
     cloud: true, now: () => 0, id: () => "session",
     request: async (action, id, seq) => {
@@ -75,10 +76,14 @@ test("failed cloud request does not invent time and can restart a fresh session"
       assert.equal(action, "start");
       return { activeMs: 0, balance: 0, balanceRevision: 0, seq };
     },
-    elapsed: () => assert.fail(), snapshot: () => { snapshots++; }, status: () => {},
+    elapsed: () => assert.fail(), snapshot: () => { snapshots++; }, status: (_, active) => running.push(active),
   });
-  await session.start(); assert.equal(snapshots, 0);
-  await session.tick(); assert.equal(snapshots, 1);
+  await session.start();
+  assert.equal(snapshots, 0);
+  assert.deepEqual(running, [false, false]);
+  await session.tick();
+  assert.equal(snapshots, 1);
+  assert.deepEqual(running, [false, false, true]);
 });
 
 test("cloud batches heartbeats while confirming the next reward and the final interval", async () => {

@@ -46,30 +46,6 @@ export function EditorPanel({ title, subtitle, dirty = false, busy, flow = false
     {children}
   </dialog>;
 }
-export function ProfileEditor({ model, onClose }: {
-    model: CommunityModel;
-    onClose: () => void;
-}) {
-    const [initial] = useState(() => model.state.profiles.find(p => p.id === model.actor?.id) ?? {
-        name: model.actor?.name ?? '', bio: '', public: false,
-    });
-    const [name, setName] = useState(initial.name), [bio, setBio] = useState(initial.bio), [visible, setVisible] = useState(initial.public);
-    const dirty = name !== initial.name || bio !== initial.bio || visible !== initial.public;
-    return <EditorPanel title="Редактировать профиль" subtitle="Расскажи немного о себе и выбери, кто увидит профиль." dirty={dirty} busy={model.busy} onClose={onClose}>
-    <form className={ui.editorForm} onSubmit={event => { event.preventDefault(); void model.act({ type: 'profile', name, bio, public: visible }).then(ok => { if (ok)
-        onClose(); }); }}>
-      <fieldset disabled={model.busy}>
-        <label>Имя<input required minLength={2} maxLength={50} value={name} onChange={e => setName(e.target.value)} autoComplete="nickname"/></label>
-        <label>О себе<textarea maxLength={500} rows={4} placeholder="Что делает твою комнату уютной?" value={bio} onChange={e => setBio(e.target.value)}/><small>{bio.length} / 500</small></label>
-        <label className={ui.visibility}><input type="checkbox" checked={visible} onChange={e => setVisible(e.target.checked)}/>
-          <span><strong>Показывать в сообществе</strong><small>{visible ? 'Имя, описание, публичные подборки и отзывы доступны другим.' : 'Профиль скрыт. Публичные подборки и отзывы остаются доступными отдельно.'}</small></span></label>
-        <p className={ui.hint}><LockKeyhole size={16}/>Email и пароль не публикуются.</p>
-        {model.error && <p role="alert" className={base.error}>{model.error}</p>}
-        <footer className={ui.formFooter}><span>{dirty ? 'Есть несохранённые изменения' : 'Все изменения сохранены'}</span><button className={base.primary}>{model.busy ? 'Сохраняем…' : 'Сохранить профиль'}</button></footer>
-      </fieldset>
-    </form>
-  </EditorPanel>;
-}
 export function SelectionEditor({ model, existing, seed, onClose, onSaved }: {
     model: CommunityModel;
     existing?: Selection;
