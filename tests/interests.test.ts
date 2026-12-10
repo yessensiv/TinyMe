@@ -8,6 +8,22 @@ import {
   readShelf,
 } from '../domain/interests';
 
+test('only the owner can delete a diary page and its discussion', () => {
+  const store = blankShelf();
+  const page = { ...blankEntry('alice', 'page', 'Дневник'), shared: true };
+  const book = { ...blankEntry('alice', 'book'), related: page.id };
+  store.entries.push(page, book);
+  store.responses.push({ id: 'reply', entry: page.id, author: 'bob', name: 'Bob', body: 'Hi', liked: false });
+  const remove = (actor: string, entry: string) =>
+    applyShelf(store, actor, actor, { type: 'deleteDiary', entry }, () => true);
+  assert.throws(() => remove('bob', page.id));
+  assert.throws(() => remove('alice', book.id));
+  assert.equal(store.entries.length, 2);
+  assert.equal(remove('alice', page.id), 0);
+  assert.deepEqual(store.entries, [{ ...book, related: '' }]);
+  assert.deepEqual(store.responses, []);
+});
+
 test('public shelves retain only visible links, including after revocation', () => {
   const store = blankShelf();
   const page = {

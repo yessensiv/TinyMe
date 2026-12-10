@@ -61,7 +61,9 @@ export async function discoverInterests(): Promise<
 }
 export async function changeShelf(action: ShelfAction): Promise<number> {
   let amount: number;
-  if (communityCloud)
+  if (communityCloud && action.type === 'deleteDiary')
+    amount = await cloud('delete_diary_entry', { p_entry: action.entry });
+  else if (communityCloud)
     amount = action.type === 'authorComment'
       ? await cloud('mark_author_comment', {p_source:'shelf', p_thread:action.entry, p_comment:action.commentId, p_mark:action.mark, p_active:action.active})
       : await cloud('interest_change', { p_action: action });
@@ -69,7 +71,7 @@ export async function changeShelf(action: ShelfAction): Promise<number> {
     const commit = () => {
       const store = localShelves();
       const account = currentLocalAccount(localStorage, sessionStorage);
-      if (!account && action.type !== 'save')
+      if (!account && action.type !== 'save' && action.type !== 'deleteDiary')
         throw Error('Войди, чтобы общаться с другими.');
       const reward = applyShelf(
         store,

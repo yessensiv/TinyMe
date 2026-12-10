@@ -21,6 +21,7 @@ import {
   Pencil,
   Plus,
   Share2,
+  Trash2,
   X,
 } from 'lucide-react';
 import {
@@ -453,7 +454,8 @@ export default function InterestShelf({
     setError('');
     try {
       const n = await changeShelf(action);
-      const message = action.type === 'reply' ? 'Ответ опубликован' :
+      const message = action.type === 'deleteDiary' ? 'Страница удалена' :
+        action.type === 'reply' ? 'Ответ опубликован' :
         action.type === 'removeComment' ? 'Комментарий удалён' :
         (action.type === 'like' || action.type === 'commentLike') ? (action.active ? 'Лайк поставлен' : 'Лайк снят') : 'Сохранено';
       setNotice(n ? message + ' · +' + n + ' ' + coinLabel(n) : message);
@@ -634,6 +636,14 @@ export default function InterestShelf({
               <button onClick={() => setEditing(active)}>
                 <Pencil size={15} />
                 Редактировать
+              </button>
+            )}
+            {own && active.category === 'Дневник' && (
+              <button type="button" disabled={busy} onClick={async () => {
+                if (!window.confirm(`Удалить страницу «${active.title}» вместе с комментариями и лайками? Восстановить её нельзя.`)) return;
+                if (await act({ type: 'deleteDiary', entry: active.id })) setSelected('');
+              }}>
+                <Trash2 size={15} /> Удалить страницу
               </button>
             )}
           </div>

@@ -52,6 +52,7 @@ export type ShelfData = {
 export type ShelfAction =
   | (AuthorAction & { entry: string })
   | { type: 'save'; entry: Interest }
+  | { type: 'deleteDiary'; entry: string }
   | { type: 'visit'; owner: string }
   | { type: 'visibility'; category: string; shared: boolean }
   | { type: 'commentLike'; entry: string; commentId: string; active: boolean }
@@ -136,6 +137,14 @@ export function applyShelf(
 ) {
   if (!actor) throw Error('Войди, чтобы сохранить изменения.');
   let target: string;
+  if (action.type === 'deleteDiary') {
+    const page = store.entries.find(e => e.id === action.entry && e.owner === actor && e.category === 'Дневник');
+    if (!page) throw Error('Страница недоступна.');
+    store.entries = store.entries.filter(e => e.id !== page.id).map(e =>
+      e.owner === actor && e.related === page.id ? { ...e, related: '' } : e);
+    store.responses = store.responses.filter(r => r.entry !== page.id);
+    return 0;
+  }
   if (action.type === 'visibility') {
     if (
       !Object.hasOwn(interestTypes, action.category) ||
