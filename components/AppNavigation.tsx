@@ -74,7 +74,7 @@ export default function AppNavigation({
             </button>
           )}
         </nav>
-        {account && communityCloud && <SocialInbox key={account.id}/>}
+        {account && communityCloud && <SocialInbox key={account.id} owner={account.id}/>}
         <button
           className="studio-settings"
           aria-label="Настройки"

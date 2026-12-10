@@ -64,7 +64,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
         {canOpenStudioSection(access, 'overview') && <Link className={workspace.adminLink} href="/admin">Мастерская</Link>}
       </nav>
       <div className={workspace.navigationActions}>
-        {model.actor && model.cloud && <SocialInbox key={model.actor.id}/>}
+        {model.actor && model.cloud && <SocialInbox key={model.actor.id} owner={model.actor.id}/>}
         {model.ready && !model.actor && <Link className={workspace.loginLink} href={{ pathname: '/login', query: { next: pathname } }}>Войти</Link>}
         <Link className={`${styles.roomLink} ${workspace.roomLink}`} href="/room"><DoorOpen size={17} aria-hidden="true"/>В комнату</Link>
       </div>

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Bell, Heart, MessageCircleReply, Pin, X } from 'lucide-react';
 import { communityClient } from '@/lib/community-client';
 import styles from './social-inbox.module.css';
@@ -17,7 +17,7 @@ type Event = {
 type Inbox = { items: Event[]; unread: number; more: boolean };
 const formatDate = new Intl.DateTimeFormat('ru', {day:'numeric', month:'short',hour:'2-digit',minute:'2-digit'});
 
-export default function SocialInbox() {
+export default function SocialInbox({ owner }: { owner: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const generation = useRef(0);
   const [page,setPage] = useState<Inbox>();
@@ -25,22 +25,60 @@ export default function SocialInbox() {
   const [error,setError] = useState('');
   const [opening,setOpening] = useState('');
   const cursor = cursors.at(-1) ?? null;
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (signal?: AbortSignal) => {
     if (!communityClient) return;
     const serial = ++generation.current;
-    const result = await communityClient.rpc('comment_inbox',{before_id:cursor});
-    if (generation.current !== serial) return;
+    const request = communityClient.rpc('comment_inbox',{before_id:cursor});
+    const result = await (signal ? request.abortSignal(signal) : request);
+    if (signal?.aborted || generation.current !== serial) return;
     if (result.error) { setError('Не удалось загрузить уведомления.'); return; }
     setPage(result.data as Inbox);
     setError('');
   },[cursor]);
   useEffect(() => {
-    void refresh();
-    const visible = () => { if (!document.hidden) void refresh(); };
-    const timer = window.setInterval(visible, 30000);
-    document.addEventListener('visibilitychange',visible);
-    return () => { generation.current++; clearInterval(timer); document.removeEventListener('visibilitychange',visible); };
+    const request = new AbortController();
+    const initialLoad = window.setTimeout(() => { void refresh(request.signal); }, 0);
+    return () => {
+      window.clearTimeout(initialLoad);
+      request.abort();
+    };
   },[refresh]);
+  const refreshCurrentPage = useEffectEvent(() => { void refresh(); });
+  useEffect(() => {
+    const client = communityClient;
+    if (!client) return;
+    let active = true;
+    let connected = false;
+    let timer: number | undefined;
+    const scheduleRefresh = () => {
+      if (!active || document.hidden || timer !== undefined) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        refreshCurrentPage();
+      }, 150);
+    };
+    const channel = client.channel(`tinyme:comment-inbox:${owner}`, { config: { private: true } })
+      .on('broadcast', { event: 'changed' }, scheduleRefresh);
+    void client.realtime.setAuth().then(() => {
+      if (active) channel.subscribe(status => {
+        connected = status === 'SUBSCRIBED';
+        if (connected) scheduleRefresh();
+      });
+    }).catch(() => { /* Polling keeps the inbox available when Realtime cannot connect. */ });
+    const fallback = window.setInterval(() => {
+      if (!connected) scheduleRefresh();
+    }, 30_000);
+    document.addEventListener('visibilitychange', scheduleRefresh);
+    window.addEventListener('online', scheduleRefresh);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.clearInterval(fallback);
+      document.removeEventListener('visibilitychange', scheduleRefresh);
+      window.removeEventListener('online', scheduleRefresh);
+      void client.removeChannel(channel);
+    };
+  }, [owner]);
   async function visit(event: Event) {
     if (!communityClient || opening) return;
     setOpening(event.id);
