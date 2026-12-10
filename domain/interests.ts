@@ -28,6 +28,7 @@ export type Interest = {
   trackId?: string;
 };
 export type ResponseNote = {
+  created?: string;
   parentId?: string | null;
   authorPublic?: boolean;
   likeCount?: number;
@@ -212,6 +213,7 @@ export function applyShelf(
     if (!like && (!action.body.trim() || action.body.length > 1000))
       throw Error('Напиши до 1000 символов.');
     store.responses.push({
+      created: new Date(now).toISOString(),
       id: action.id,
       author: actor,
       name,

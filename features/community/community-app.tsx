@@ -5,6 +5,7 @@ import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
 import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
 import CommentThread from '@/components/CommentThread';
+import SocialInbox from '@/components/SocialInbox';
 import FurniturePreview from '@/components/FurniturePreview';
 import { shopProductPath } from '@/domain/shop';
 import { ratingFor, type Review, type CommunityState } from '@/domain/community';
@@ -61,6 +62,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
         {canOpenStudioSection(access, 'overview') && <Link className={workspace.adminLink} href="/admin">Мастерская</Link>}
       </nav>
       <div className={workspace.navigationActions}>
+        {model.actor && model.cloud && <SocialInbox key={model.actor.id}/>}
         {model.ready && !model.actor && <Link className={workspace.loginLink} href={{ pathname: '/login', query: { next: pathname } }}>Войти</Link>}
         <Link className={`${styles.roomLink} ${workspace.roomLink}`} href="/room"><DoorOpen size={17} aria-hidden="true"/>В комнату</Link>
       </div>
@@ -145,7 +147,7 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
     <CommentThread key={r.id} viewer={model.actor?.id} readOnly={readOnly} busy={model.busy}
       comments={comments.sort((a,b) => a.createdAt.localeCompare(b.createdAt)).map(c => ({
         id:c.id, author:c.userId, name:visibleProfile(model,c.userId)?.name || c.name || author(model,c.userId),
-        body:c.text, parentId:c.parentId, publicProfile:!!visibleProfile(model,c.userId)?.public,
+        body:c.text, created:c.createdAt, parentId:c.parentId, publicProfile:!!visibleProfile(model,c.userId)?.public,
         likeCount:c.likes?.length ?? 0, likedByMe:!!model.actor && !!c.likes?.includes(model.actor.id),
       }))}
       onPost={(text,parentId) => model.act({type:'comment',id:browserId(),reviewId:r.id,text,parentId})}

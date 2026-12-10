@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import styles from './room-shortcuts.module.css';
 import RoomDock from "./RoomDock";
+import SocialInbox from './SocialInbox';
 import { communityCloud } from '@/lib/community-repository';
 import { useLocalAccount } from '@/lib/use-local-account';
 import { canOpenStudioSection, useStudioAccess } from '@/lib/use-studio-access';
@@ -73,6 +74,7 @@ export default function AppNavigation({
             </button>
           )}
         </nav>
+        {account && communityCloud && <SocialInbox key={account.id}/>}
         <button
           className="studio-settings"
           aria-label="Настройки"

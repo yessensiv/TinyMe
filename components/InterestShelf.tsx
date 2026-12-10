@@ -401,6 +401,8 @@ export default function InterestShelf({
   useEffect(() => {
     let alive = true,
       version = 0;
+    const params = new URLSearchParams(window.location.search);
+    let linkedEntry = publicView && params.get('comment') ? params.get('entry') : null;
     const load = async () => {
       const v = ++version;
       try {
@@ -409,6 +411,14 @@ export default function InterestShelf({
           setData(next);
           setReady(true);
           setError('');
+          if (linkedEntry) {
+            const entry=next.entries.find(e=>e.id===linkedEntry && e.shared);
+            if (entry && next.responses.some(r=>r.entry===entry.id && r.id===params.get('comment'))) {
+              setSelected(entry.id);
+              setTab(entry.category==='Дневник'?'Дневник':'Коллекция');
+            } else setNotice('Этот комментарий больше недоступен.');
+            linkedEntry=null;
+          }
         }
       } catch (e) {
         if (alive && v === version) {
