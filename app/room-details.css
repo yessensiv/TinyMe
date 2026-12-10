@@ -161,3 +161,46 @@
   .immersive[data-view="room"] .room-stage:has(#furniture-colors) .resident-growth-panel { bottom: 146px; }
   .immersive[data-view="room"] .room-stage.has-inspector .resident-growth-panel { top: 74px; bottom: auto; }
 }
+
+/* Room controls: one compact panel at a time, with a consistent action grid. */
+.immersive[data-view="room"]:not(:has(.has-inspector)) .room-heading{padding:0;max-width:340px}
+.immersive[data-view="room"]:not(:has(.has-inspector)) .room-heading h1{font:550 clamp(32px,3.1vw,44px)/1.15 var(--font-inter),sans-serif;letter-spacing:-1.5px}
+.immersive[data-view="room"]:not(:has(.has-inspector)) .room-heading p{font-size:12px;line-height:1.8;margin-top:12px;max-width:32ch}
+.immersive[data-view="room"] .room-heading-actions{margin-top:20px;gap:8px}
+.immersive[data-view="room"] .room-heading-actions .button{min-height:38px;font-size:11px;padding:9px 12px;border-radius:9px;gap:7px}
+.immersive[data-view="room"] .room-secondary-actions{margin-top:10px}
+.immersive[data-view="room"] .room-secondary-actions .palette-trigger{min-height:36px;font-size:11px;border-radius:9px;padding:8px 12px;gap:7px;background:transparent}
+.immersive[data-view="room"] .room-secondary-actions .palette-trigger svg{width:14px;height:14px}
+.immersive[data-palette="true"] .lighting-controls{top:310px;left:40px;width:292px;height:54px;padding:8px 12px;border-radius:14px 14px 0 0;box-shadow:none;z-index:64}
+.immersive[data-palette="true"] .room-tools{top:364px;left:40px;width:292px;height:150px;padding:8px 12px 12px;border-radius:0 0 14px 14px;z-index:63;box-shadow:0 12px 30px #14101c22}
+.immersive[data-palette="true"] .lighting-controls .rain-menu-button{font-size:11px;min-height:34px;gap:7px;padding:7px}
+.immersive[data-palette="true"] .lighting-controls .cozy-select{font-size:11px;min-height:34px}
+.immersive[data-palette="true"] .lighting-controls>svg{width:14px;height:14px;color:var(--color-accent)}
+.immersive[data-palette="true"] .room-tools>.room-tool-group{gap:4px}
+.immersive[data-palette="true"] .room-tools .room-tool-group>.room-tool,.immersive[data-palette="true"] .room-tools .accent-settings>summary{font-size:11px;height:39px;min-height:39px;padding:8px 9px;border-radius:8px;gap:8px}
+.immersive[data-palette="true"] .room-tools .season-control{background:transparent}
+.immersive[data-palette="true"] .room-tools .season-control>span{font-size:10px}
+.immersive[data-palette="true"] .room-tools .season-control .cozy-select{font-size:11px}
+.immersive[data-palette="true"] .room-tools .room-tool svg{width:14px;height:14px}
+.immersive[data-view="room"][data-palette="true"] .room-stage .resident-growth-panel{visibility:hidden;pointer-events:none}
+.immersive[data-view="room"] .room-stage .resident-growth-panel{width:310px;padding:0;border-radius:14px;background:var(--color-card);border:1px solid var(--border-control);box-shadow:0 12px 32px #14101c22;max-height:min(520px,calc(100dvh - 230px));scrollbar-width:thin;scrollbar-color:var(--color-caption) transparent}
+.immersive[data-view="room"] .resident-growth-panel .resident-heading{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;padding:16px;min-height:76px;cursor:pointer}
+.immersive[data-view="room"] .resident-growth-panel .resident-avatar{display:grid;width:36px;height:36px;flex:0 0 36px;background:var(--color-accent-soft);border-radius:10px;color:var(--color-accent)}
+.immersive[data-view="room"] .resident-growth-panel .resident-avatar svg{width:18px;height:18px}
+.immersive[data-view="room"] .resident-growth-panel .resident-name{flex:1;flex-basis:auto;gap:3px}
+.immersive[data-view="room"] .resident-growth-panel .resident-name strong{font-size:12px;font-weight:550;line-height:1.5}
+.immersive[data-view="room"] .resident-growth-panel .resident-name span{font-size:10px;line-height:1.6;color:var(--color-caption)}
+.immersive[data-view="room"] .resident-growth-panel .floating-panel-handle{width:27px;height:27px;flex:0 0 27px;min-height:27px;border-color:transparent;background:transparent;opacity:.6;padding:5px}
+.immersive[data-view="room"] .resident-growth-panel .resident-expand{margin:0}
+.immersive[data-view="room"] .resident-growth-panel .resident-expand svg{width:13px;height:13px;color:var(--color-caption)}
+.immersive[data-view="room"] .resident-growth-panel[open] .resident-heading{border-bottom:1px solid var(--border-subtle);margin-bottom:16px}
+.immersive[data-view="room"] .resident-growth-panel .resident-header-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 16px;margin:0 0 14px}
+.immersive[data-view="room"] .resident-growth-panel .resident-header-controls>*{min-width:0;width:100%;max-width:none;min-height:34px;font-size:10px;padding:7px 9px;border-radius:8px;background:var(--color-inset)}
+.immersive[data-view="room"] .resident-growth-panel .resident-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 16px}
+.immersive[data-view="room"] .resident-growth-panel .resident-actions>.button{width:100%;min-width:0;min-height:39px;padding:9px 10px;font-size:10px;gap:7px;justify-content:flex-start;border-radius:8px;border-color:var(--border-subtle);background:transparent;white-space:normal;text-align:left}
+.immersive[data-view="room"] .resident-growth-panel .resident-actions>.button:hover:not(:disabled){background:var(--color-accent-soft)}
+.immersive[data-view="room"] .resident-growth-panel .resident-actions>.button svg{width:14px;height:14px;flex:none;color:var(--color-accent)}
+.immersive[data-view="room"] .resident-growth-panel .resident-hint{font-size:10px;line-height:1.8;margin:16px;padding-top:12px;border-top:1px solid var(--border-subtle);color:var(--color-caption)}
+.immersive[data-palette="true"] :is(.accent-settings-panel,#room-colors){--room-settings-top:310px;top:310px;left:344px;border-radius:14px}
+@media(max-width:1100px) and (min-width:769px){.immersive[data-palette="true"] :is(.lighting-controls,.room-tools){left:28px}}
+@media(max-width:768px),(max-height:760px){.immersive[data-palette="true"] .lighting-controls{left:16px;top:auto;bottom:calc(var(--island-bottom) + var(--panel-player-h) + 174px);width:280px}.immersive[data-palette="true"] .room-tools{left:16px;top:auto;bottom:calc(var(--island-bottom) + var(--panel-player-h) + 24px);width:280px}.immersive[data-palette="true"] :is(.accent-settings-panel,#room-colors){top:100px;left:16px;max-height:calc(100dvh - 300px);z-index:68}.immersive[data-view="room"] .room-stage .resident-growth-panel{width:min(310px,calc(100vw - 32px));max-height:calc(100dvh - 270px)}.immersive[data-view="room"]:not(:has(.has-inspector)) .room-heading{left:20px;top:104px;max-width:calc(100vw - 40px)}.immersive[data-view="room"]:not(:has(.has-inspector)) .room-heading h1{font-size:32px}.immersive[data-view="room"] .room-heading-actions{margin-top:16px}}

@@ -673,6 +673,7 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     onChange={color=>setFurnitureColor({...furnitureColor,color})} onClose={()=>setFurnitureColor(null)}
                     onSave={async()=>{if(await r.command('color',{id:furnitureColor.id,color:furnitureColor.color})){setFurnitureColor(null);r.setNotice('Цвет мебели сохранён');}}}/>}
                   {!showcase && <ResidentPanel items={r.room.items} mode={resident.mode} status={resident.status}
+                    atmosphereOpen={paletteOpen} onOpen={()=>{setPaletteOpen(false);setRainOpen(false);}}
                     onStyle={() => setWardrobe(true)} styleReady={resident.lookReady}
                     disabled={r.busy || !r.loaded || !resident.lookReady || !!draft || !!colorDraft || !!furnitureColor}
                     motion={motion.enabled} reduced={motion.reduced} onEnableMotion={motion.toggle}
