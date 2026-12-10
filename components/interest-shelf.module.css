@@ -673,6 +673,39 @@ section.publicShelf .filters label select, section.publicShelf .filters select o
 
 /* A collection entry and its conversation share one quiet reading layout. */
 .entryMain{min-width:0}
+
+/* Profile shelves use the library surface; warm paper keeps its own dark ink. */
+.space.publicShelf>.empty,.space.publicShelf>.firstPage{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:240px;padding:32px 24px;margin:0 0 24px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,var(--color-accent-soft),transparent),var(--color-card);box-shadow:none;color:var(--color-text);max-width:none}
+.space.publicShelf>.empty h2,.space.publicShelf>.firstPage h2{color:var(--color-text);font:550 23px/1.45 var(--font-inter),sans-serif!important;letter-spacing:-.5px;margin:0 0 10px}
+.space.publicShelf>.empty p,.space.publicShelf>.firstPage p{font-size:14px;line-height:1.85;color:var(--color-secondary);text-align:center;max-width:48ch;margin:0}
+.space.publicShelf>.empty .emptyArt{transform:scale(.75);margin:-8px auto 14px}
+.space.publicShelf>.firstPage>svg{color:var(--color-accent);margin-bottom:20px}
+.space.publicShelf :is(.journalPage,.journalEditor,.contents){--ink:#3c3027;color:#3c3027;box-shadow:none;border-left-width:3px}
+.space.publicShelf .journalPage h2,.space.publicShelf .journalEditor h2,.space.publicShelf .contents h2,.space.publicShelf .contents .pageLink,.space.publicShelf .contents .pageLink strong{color:#3c3027!important}
+.space.privateShelf :is(.journalPage,.journalEditor,.contents){--ink:#3c3027;color:#3c3027}
+.space.privateShelf .journalPage h2,.space.privateShelf .journalEditor h2,.space.privateShelf .contents .pageLink,.space.privateShelf .contents .pageLink strong{color:#3c3027!important}
+.space :is(.contents,.journalPage,.journalEditor) .pageDate{color:#755d46}
+.space :is(.contents,.journalPage,.journalEditor) .excerpt{color:#645643}
+.space :is(.journalPage,.journalEditor) .handwriting{color:#3c3832}
+.space.publicShelf .contents{max-width:none;padding:18px 26px;border-radius:12px;background:#fff9e9;border:1px solid #ddcfb3}
+.space.publicShelf .contents .pageLink{padding:18px 4px}
+.space.publicShelf .contents .pageLink strong{font:600 21px/1.5 var(--font-inter),sans-serif;letter-spacing:-.3px}
+.space.publicShelf .contents .pageLink .excerpt{font-size:15px;line-height:1.9}
+.space.publicShelf .contents .pageLink small{color:#755d46;font-size:12px}
+.space.publicShelf .tabs button,.space.privateShelf .tabs button{font-size:13px;min-height:42px;padding:10px 14px}
+.space.publicShelf .tabs svg,.space.privateShelf .tabs svg{width:17px;height:17px}
+.space.publicShelf .filters label,.space.privateShelf .filters label{font-size:12px;gap:8px}
+section.space.publicShelf .filters label select{font-size:14px;min-height:42px;padding:9px 12px;border-radius:9px}
+.space.privateShelf .tabCount{font-size:11px}
+.space.privateShelf .shelfSubtitle{font-size:14px}
+.space.privateShelf>.empty p,.space.privateShelf>.firstPage p{font-size:14px}
+.space.privateShelf .starterChoices>button{font-size:13px;min-height:46px}
+.space.privateShelf>.header>.primary{font-size:13px;min-height:42px}
+.space.privateShelf .grid .card>strong{font-size:14px}
+.space.privateShelf .grid .card>small{font-size:12px}
+.space.privateShelf .editor[data-collection=true] label{font-size:13px}
+section.space.privateShelf .editor[data-collection=true] label :is(input:not([type=checkbox]),textarea,select){font-size:14px}
+@media(max-width:680px){.space.publicShelf .tabs button,.space.privateShelf .tabs button{font-size:12px;padding:10px 8px;min-height:42px}.space.publicShelf .tabs,.space.privateShelf .tabs{gap:3px}.space.publicShelf .tabs svg,.space.privateShelf .tabs svg{width:15px;height:15px}.space.publicShelf>.empty,.space.publicShelf>.firstPage{min-height:220px;padding:26px 20px}.space.publicShelf>.empty h2{font-size:21px!important}.space.publicShelf>.empty p{font-size:13px}.space.publicShelf .contents{padding:12px 18px}.space.publicShelf .contents .pageLink strong{font-size:19px}.space.publicShelf .contents .pageLink .excerpt{font-size:14px}}
 .publicShelf .entryDetail{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.78fr);gap:24px;align-items:start;margin-top:20px}
 .entryDetail .detailNav{grid-column:1/-1;margin-bottom:0;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .publicShelf .detailNav>button{background:transparent;border:0;padding:0;min-height:30px;font-size:11px;color:var(--social-muted)}
