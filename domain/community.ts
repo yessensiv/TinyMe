@@ -2,8 +2,8 @@ import { catalog, type Product } from './model';
 
 export type ShopProduct = Product & { description: string; archived: boolean; collectionTitle?: string };
 export type PublicProfile = { id: string; name: string; bio: string; public: boolean };
-export type Review = { id: string; productId: string; userId: string; rating: number; text: string; createdAt: string };
-export type Comment = { id: string; reviewId: string; userId: string; text: string; createdAt: string };
+export type Review = { id: string; productId: string; userId: string; name?: string; rating: number; text: string; createdAt: string };
+export type Comment = { id: string; reviewId: string; userId: string; name?: string; parentId?: string; likes?: string[]; text: string; createdAt: string };
 export type Selection = { id: string; userId: string; title: string; description: string; public: boolean; productIds: string[] };
 export type Actor = { id: string; name: string; admin: boolean };
 export type CommunityState = {
@@ -21,7 +21,8 @@ export type CommunityAction =
   | { type: 'favorite'; productId: string; active: boolean }
   | { type: 'review'; id: string; productId: string; rating: number; text: string }
   | { type: 'deleteReview'; id: string }
-  | { type: 'comment'; id: string; reviewId: string; text: string }
+  | { type: 'comment'; id: string; reviewId: string; text: string; parentId?: string }
+  | { type: 'commentLike'; commentId: string; active: boolean }
   | { type: 'deleteComment'; id: string }
   | { type: 'like'; reviewId: string; active: boolean }
   | { type: 'selection'; selection: Selection }
@@ -73,7 +74,7 @@ export function applyCommunityAction(state: CommunityState, actor: Actor | null,
     if(!Number.isInteger(action.rating)||action.rating<1||action.rating>5)throw Error('Оценка: от 1 до 5.');
     const existing=s.reviews.find(r=>r.id===action.id||r.productId===action.productId&&r.userId===actor.id);
     if(existing)owns(existing.userId);
-    const review={id:existing?.id??action.id,productId:action.productId,userId:actor.id,rating:action.rating,text:text(action.text,2000),createdAt:existing?.createdAt??now};
+    const review={id:existing?.id??action.id,productId:action.productId,userId:actor.id,name:actor.name,rating:action.rating,text:text(action.text,2000),createdAt:existing?.createdAt??now};
     s.reviews=[...s.reviews.filter(r=>r.id!==review.id),review];
   } else if(action.type==='deleteReview') {
     const r=s.reviews.find(r=>r.id===action.id);owns(r?.userId);
@@ -81,9 +82,16 @@ export function applyCommunityAction(state: CommunityState, actor: Actor | null,
   } else if(action.type==='comment') {
     if(!s.reviews.some(r=>r.id===action.reviewId))throw Error('Отзыв удалён.');
     if(s.comments.some(c=>c.id===action.id))throw Error('Комментарий уже существует.');
-    s.comments.push({id:text(action.id,100),reviewId:action.reviewId,userId:actor.id,text:text(action.text,1000),createdAt:now});
+    if(action.parentId && !s.comments.some(c=>c.id===action.parentId && c.reviewId===action.reviewId))throw Error('Исходный комментарий недоступен.');
+    s.comments.push({id:text(action.id,100),reviewId:action.reviewId,userId:actor.id,name:actor.name,parentId:action.parentId,text:text(action.text,1000),createdAt:now});
+  } else if(action.type==='commentLike') {
+    const c=s.comments.find(c=>c.id===action.commentId);
+    if(!c)throw Error('Комментарий недоступен.');
+    c.likes=(c.likes??[]).filter(id=>id!==actor.id);
+    if(action.active)c.likes.push(actor.id);
   } else if(action.type==='deleteComment') {
     owns(s.comments.find(c=>c.id===action.id)?.userId);s.comments=s.comments.filter(c=>c.id!==action.id);
+    for(const c of s.comments)if(c.parentId===action.id)delete c.parentId;
   } else if(action.type==='like') {
     if(!s.reviews.some(r=>r.id===action.reviewId))throw Error('Отзыв удалён.');
     s.likes=s.likes.filter(l=>l.reviewId!==action.reviewId||l.userId!==actor.id);

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { coinLabel } from '@/lib/notification-events';
 import dynamic from 'next/dynamic';
@@ -18,7 +18,6 @@ import {
   Heart,
   LibraryBig,
   LockKeyhole,
-  MessageCircle,
   Pencil,
   Plus,
   Share2,
@@ -34,6 +33,7 @@ import {
 import { browserId } from '@/lib/browser-id';
 import { changeShelf, loadShelf, shelfChanged } from '@/lib/interest-shelves';
 import InterestMap from './InterestMap';
+import CommentThread from './CommentThread';
 import styles from './interest-shelf.module.css';
 
 type Place = { id: string; name: string };
@@ -398,7 +398,6 @@ export default function InterestShelf({
   const [editing, setEditing] = useState<Interest>(),
     [selected, setSelected] = useState(''),
     [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState('');
   useEffect(() => {
     let alive = true,
       version = 0;
@@ -445,7 +444,8 @@ export default function InterestShelf({
     try {
       const n = await changeShelf(action);
       const message = action.type === 'reply' ? 'Ответ опубликован' :
-        action.type === 'like' ? (action.active ? 'Лайк поставлен' : 'Лайк снят') : 'Сохранено';
+        action.type === 'removeComment' ? 'Комментарий удалён' :
+        (action.type === 'like' || action.type === 'commentLike') ? (action.active ? 'Лайк поставлен' : 'Лайк снят') : 'Сохранено';
       setNotice(n ? message + ' · +' + n + ' ' + coinLabel(n) : message);
       return true;
     } catch (e) {
@@ -483,7 +483,6 @@ export default function InterestShelf({
   }
   const show = (e: Interest) => {
     setSelected(e.id);
-    setReply('');
     setEditing(undefined);
   };
   const newEntry = (related = '') => {
@@ -510,19 +509,6 @@ export default function InterestShelf({
     setShelf('');
     if (!publicView && (graph || t === 'Карта связей'))
       onGraph?.(t === 'Карта связей');
-  };
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      active &&
-      (await act({
-        type: 'reply',
-        id: browserId(),
-        entry: active.id,
-        body: reply,
-      }))
-    )
-      setReply('');
   };
   return (
     <section
@@ -753,32 +739,14 @@ export default function InterestShelf({
                   }
                 </button>
               </div>
-              {data.responses
-                .filter((r) => r.entry === active.id && !r.liked)
-                .map((r) => (
-                  <div key={r.id} className={styles.response}>
-                    <span aria-hidden="true">{r.name.slice(0, 1)}</span>
-                    <div><strong>{r.name}</strong><p>{r.body}</p></div>
-                  </div>
-                ))}
+              <CommentThread key={active.id} viewer={viewer === 'guest' ? undefined : viewer} busy={busy}
+                comments={data.responses.filter(r => r.entry === active.id && !r.liked).map(r => ({
+                  ...r, publicProfile: r.authorPublic, likeCount: r.likeCount ?? 0, likedByMe: !!r.likedByMe,
+                }))}
+                onPost={(body,parentId) => act({type:'reply',id:browserId(),entry:active.id,body,parentId})}
+                onLike={(commentId,activeLike) => void act({type:'commentLike',entry:active.id,commentId,active:activeLike})}
+                onRemove={commentId => void act({type:'removeComment',entry:active.id,commentId})}/>
               {notice && <p role="status" className={styles.notice}>{notice}</p>}
-              {viewer && viewer !== 'guest' ? (
-                <form onSubmit={send}>
-                  <input
-                    aria-label="Отклик"
-                    value={reply}
-                    maxLength={1000}
-                    placeholder="Что тебе запомнилось?"
-                    onChange={(e) => setReply(e.target.value)}
-                  />
-                  <button disabled={busy || !reply.trim()}>
-                    <MessageCircle size={16} />
-                    Ответить
-                  </button>
-                </form>
-              ) : (
-                <Link href="/login">Войти для общения</Link>
-              )}
             </section>
           )}
         </article>

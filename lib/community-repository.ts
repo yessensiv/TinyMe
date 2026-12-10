@@ -44,7 +44,7 @@ export async function loadCloudCatalog() {
   }
   return cloudCatalog.products;
 }
-const communityTables = ['community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites'] as const;
+const communityTables = ['community_profiles','product_reviews','review_comments','review_likes','product_selections','selection_products','shopping_cart','product_favorites','review_comment_likes'] as const;
 
 async function loadCommunityRows(owner: string | null): Promise<Row[][]> {
   const client=communityClient;if(!client)throw Error('Для общей базы настройте Supabase URL и публичный ключ.');
@@ -64,7 +64,7 @@ async function loadCommunityRows(owner: string | null): Promise<Row[][]> {
     if (personal && !owner) return [];
     const rows:Row[]=[];
     for(let from=0;from<10000;from+=1000){
-      const keys=table==='selection_products'?['selection_id','product_id']:table==='review_likes'?['review_id','user_id']:personal?['product_id']:table==='community_profiles'?['user_id']:['id'];
+      const keys=table==='selection_products'?['selection_id','product_id']:table==='review_comment_likes'?['comment_id','user_id']:table==='review_likes'?['review_id','user_id']:personal?['product_id']:table==='community_profiles'?['user_id']:['id'];
       let query=client.from(table).select('*').range(from,from+999);
       if (personal) query = query.eq('user_id', owner!);
       for(const key of keys)query=query.order(key);
@@ -79,7 +79,13 @@ async function loadCommunityRows(owner: string | null): Promise<Row[][]> {
 
 export async function loadCloudCommunity(owner: string | null): Promise<CommunityState> {
   const [products, rows] = await Promise.all([loadCloudCatalog(), loadCommunityRows(owner)]);
-  const [profiles,reviews,comments,likes,selections,entries,cart,favorites] = rows;
+  const [profiles,reviews,comments,likes,selections,entries,cart,favorites,commentLikes] = rows;
+  const likesByComment = new Map<string,string[]>();
+  for (const row of commentLikes) {
+    const id=value(row,'comment_id');
+    if (!likesByComment.has(id)) likesByComment.set(id,[]);
+    likesByComment.get(id)!.push(value(row,'user_id'));
+  }
   const productsBySelection = new Map<string, string[]>();
   for (const entry of entries) {
     const id = value(entry, 'selection_id');
@@ -90,8 +96,8 @@ export async function loadCloudCommunity(owner: string | null): Promise<Communit
   return {version:1,
     products,
     profiles:profiles.map(p=>({id:value(p,'user_id'),name:value(p,'name'),bio:value(p,'bio'),public:!!p.is_public})),
-    reviews:reviews.map(r=>({id:value(r,'id'),productId:value(r,'product_id'),userId:value(r,'user_id'),rating:Number(r.rating),text:value(r,'body'),createdAt:value(r,'created_at')})),
-    comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),text:value(r,'body'),createdAt:value(r,'created_at')})),
+    reviews:reviews.map(r=>({id:value(r,'id'),productId:value(r,'product_id'),userId:value(r,'user_id'),name:value(r,'author_name'),rating:Number(r.rating),text:value(r,'body'),createdAt:value(r,'created_at')})),
+    comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),name:value(r,'author_name'),parentId:value(r,'parent_id')||undefined,likes:likesByComment.get(value(r,'id')),text:value(r,'body'),createdAt:value(r,'created_at')})),
     likes:likes.map(r=>({reviewId:value(r,'review_id'),userId:value(r,'user_id')})),
     selections:selections.map(r=>({id:value(r,'id'),userId:value(r,'user_id'),title:value(r,'title'),description:value(r,'description'),public:!!r.is_public,productIds:productsBySelection.get(value(r,'id'))??[]})),
     cart:cart.map(r=>({userId:value(r,'user_id'),productId:value(r,'product_id'),quantity:Number(r.quantity)})),
@@ -147,7 +153,8 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
     case 'favorite':result=action.active?await client.from('product_favorites').upsert({user_id,product_id:action.productId},{ignoreDuplicates:true}):await client.from('product_favorites').delete().eq('user_id',user_id).eq('product_id',action.productId);break;
     case 'review':result=await client.from('product_reviews').upsert({id:action.id,user_id,product_id:action.productId,rating:action.rating,body:action.text.trim()},{onConflict:'user_id,product_id'}).select('id').single();break;
     case 'deleteReview':result=await client.from('product_reviews').delete().eq('id',action.id).eq('user_id',user_id);break;
-    case 'comment':result=await client.from('review_comments').insert({id:action.id,user_id,review_id:action.reviewId,body:action.text.trim()}).select('id').single();break;
+    case 'comment':result=await client.from('review_comments').insert({id:action.id,user_id,review_id:action.reviewId,parent_id:action.parentId,body:action.text.trim()}).select('id').single();break;
+    case 'commentLike':result=action.active?await client.from('review_comment_likes').upsert({user_id,comment_id:action.commentId},{ignoreDuplicates:true}):await client.from('review_comment_likes').delete().eq('comment_id',action.commentId).eq('user_id',user_id);break;
     case 'deleteComment':result=await client.from('review_comments').delete().eq('id',action.id).eq('user_id',user_id);break;
     case 'like':result=action.active?await client.from('review_likes').upsert({user_id,review_id:action.reviewId},{ignoreDuplicates:true}):await client.from('review_likes').delete().eq('review_id',action.reviewId).eq('user_id',user_id);break;
     case 'selection':result=await client.rpc('save_product_selection',{p_id:action.selection.id,p_title:action.selection.title,p_description:action.selection.description,p_public:action.selection.public,p_products:action.selection.productIds});break;

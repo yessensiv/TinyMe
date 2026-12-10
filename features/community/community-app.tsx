@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
 import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
+import CommentThread from '@/components/CommentThread';
 import FurniturePreview from '@/components/FurniturePreview';
 import { shopProductPath } from '@/domain/shop';
 import { ratingFor, type Review, type CommunityState } from '@/domain/community';
@@ -28,8 +29,8 @@ function author(model: Model, id: string) {
   return visibleProfile(model, id)?.name ?? (id === model.actor?.id ? model.actor.name : 'Пользователь');
 }
 
-function Author({ model, id, avatar = false }: { model: Model; id: string; avatar?: boolean }) {
-  const name = author(model, id);
+function Author({ model, id, avatar = false, postingName }: { model: Model; id: string; avatar?: boolean; postingName?: string }) {
+  const name = visibleProfile(model,id)?.name || postingName || author(model, id);
   const content = <>{avatar && <span className={styles.avatar} aria-hidden="true">{name.slice(0, 1)}</span>}{name}</>;
   const className = avatar ? styles.author : undefined;
   return id === model.actor?.id || visibleProfile(model, id)
@@ -125,7 +126,7 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
     {product && !product.archived && <Link className={styles.reviewProduct} href={path('/catalog',product.id)}>
       <FurniturePreview product={product}/><span><small>Отзыв о вещи</small><strong>{product.name}</strong></span><ArrowUpRight size={16}/>
     </Link>}
-    <div className={styles.between}><Author model={model} id={r.userId} avatar/><time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleDateString('ru-RU')}</time></div>
+    <div className={styles.between}><Author model={model} id={r.userId} postingName={r.name} avatar/><time dateTime={r.createdAt}>{new Date(r.createdAt).toLocaleDateString('ru-RU')}</time></div>
     <div className={styles.rating} aria-label={r.rating+' из 5'}>{'★'.repeat(r.rating)}{'☆'.repeat(5-r.rating)}</div>
     <p className={styles.bodyText}>{r.text}</p>
     <div className={styles.actions}>
@@ -141,6 +142,15 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
         </li>)}</ul>
       </details>}
       <span><MessageCircle size={16}/>Ответы · {comments.length}</span>{!readOnly&&r.userId===model.actor?.id&&<button type="button" disabled={model.busy} onClick={()=>{if(confirm('Удалить отзыв и комментарии к нему?'))void model.act({type:'deleteReview',id:r.id});}}><Trash2 size={15}/>Удалить отзыв</button>}</div>
-    <div className={styles.comments}>{comments.map(c=><div className={styles.comment} key={c.id}><Author model={model} id={c.userId}/><p className={styles.bodyText}>{c.text}</p>{!readOnly&&c.userId===model.actor?.id&&<button type="button" className={styles.quiet} disabled={model.busy} onClick={()=>void model.act({type:'deleteComment',id:c.id})}>Удалить</button>}</div>)}{!readOnly&&model.actor&&<form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;const body=String(new FormData(form).get('body')??'');void model.act({type:'comment',id:browserId(),reviewId:r.id,text:body}).then(ok=>{if(ok)form.reset();});}}><label><span className={styles.srOnly}>Комментарий к отзыву</span><input name="body" required maxLength={1000} disabled={model.busy} placeholder="Ответить на отзыв…"/></label><button className={styles.quiet} disabled={model.busy}>Отправить</button></form>}</div>
+    <CommentThread key={r.id} viewer={model.actor?.id} readOnly={readOnly} busy={model.busy}
+      comments={comments.sort((a,b) => a.createdAt.localeCompare(b.createdAt)).map(c => ({
+        id:c.id, author:c.userId, name:visibleProfile(model,c.userId)?.name || c.name || author(model,c.userId),
+        body:c.text, parentId:c.parentId, publicProfile:!!visibleProfile(model,c.userId)?.public,
+        likeCount:c.likes?.length ?? 0, likedByMe:!!model.actor && !!c.likes?.includes(model.actor.id),
+      }))}
+      onPost={(text,parentId) => model.act({type:'comment',id:browserId(),reviewId:r.id,text,parentId})}
+      onLike={(commentId,active) => void model.act({type:'commentLike',commentId,active})}
+      onRemove={id => void model.act({type:'deleteComment',id})}/>
+
   </article>;
 }

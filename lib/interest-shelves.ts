@@ -40,7 +40,7 @@ export async function loadShelf(owner: string): Promise<ShelfData> {
   if (communityCloud) return cloud('interest_shelf', { p_owner: owner });
   const actor =
     currentLocalAccount(localStorage, sessionStorage)?.id ?? 'guest';
-  const data = readShelf(localShelves(), actor, owner, publicLocal(owner));
+  const data = readShelf(localShelves(), actor, owner, publicLocal(owner), publicLocal);
   if (actor === owner || publicLocal(owner)) {
     const room = readSavedRoom(localStorage.getItem('myroom:account:' + owner));
     data.furniture = room.items.filter(item => item.x !== null && item.y !== null);

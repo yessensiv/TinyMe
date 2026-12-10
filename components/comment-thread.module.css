@@ -1,0 +1,17 @@
+.thread { min-width: 0; }
+.comment { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; align-items: start; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line,var(--social-line)); }
+.comment[data-reply=true] { margin-left: clamp(12px,3vw,32px); border-inline-start: 2px solid var(--line,var(--social-line)); padding-inline-start: 12px; }
+.avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #b49aab30; font: 600 15px Georgia,serif; }
+.message p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+.message small { margin-left: 8px; opacity: .8; }
+.message a:hover { text-decoration: underline; }
+.actions { display: flex; gap: 14px; }
+.comment .actions button,.comment button.like,.composer .recipient button { min-height: 32px; background: transparent; border: 0; padding: 3px 0; color: inherit; font-size: .8rem; }
+.comment button.like { display: inline-flex; align-items: center; gap: 5px; min-width: 36px; }
+.comment button.like[aria-pressed=true] { color: #c27082; }
+.thread form.composer { display: grid; gap: 6px; margin-top: 12px; }
+.inputRow,.recipient { display: flex; gap: 8px; align-items: center; }
+.inputRow input { flex: 1; width: 0; min-width: 0; padding: 10px 12px; color: inherit; border: 1px solid var(--line,var(--social-line)); border-radius: 9px; background: transparent; }
+.inputRow button { display: grid; place-items: center; width: 44px; min-height: 44px; border: 0; border-radius: 9px; background: var(--social-text,#694935); color: var(--social-card,#fff); }
+.recipient { font-size: .85rem; }
+.composer > small { opacity: .8; }
