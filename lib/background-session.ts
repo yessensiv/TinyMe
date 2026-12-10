@@ -13,7 +13,7 @@ type Options = {
   status: (message: string, running: boolean) => void;
 };
 
-/** One session, independent of document focus. Only live, bounded intervals count. */
+/** Tracks bounded intervals between start and pause. The caller controls when a session can run. */
 export class BackgroundSession {
   private running = false;
   private disposed = false;

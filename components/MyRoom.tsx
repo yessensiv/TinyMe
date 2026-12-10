@@ -378,7 +378,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
     item && draft
       ? placementError(r.room.items, item, draft.x, draft.y, draft.rotation, draft.parentId ?? null, draft.supportLevel??0, draft.wallHeight, draft.wallSide)
       : null;
-  const onReady = useCallback(() => r.setReady(true), [r.setReady]);
   const selectItem = (id: string) => {
     setExpanded(true);
     setRainOpen(false);
@@ -592,7 +591,6 @@ export default function MyRoom({ initialView = 'room', initialProductId }: { ini
                     }
                     onPlacementPreview={placement => setDraft(placement)}
                     onDeselect={() => setSelected(null)}
-                    onReady={onReady}
                   />
                   {!showcase && (
                     <div className="room-tools">
