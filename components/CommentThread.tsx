@@ -1,10 +1,11 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Heart, ListFilter, Send, X } from 'lucide-react';
+import { ChevronDown, Heart, ListFilter, Pin, Send, X } from 'lucide-react';
+import type { AuthorAction, AuthorMarks } from '@/domain/comment-moderation';
 import styles from './comment-thread.module.css';
 
-export type ThreadComment = {
+export type ThreadComment = AuthorMarks & {
   id: string; author: string; name: string; body: string; parentId?: string | null;
   created?: string; publicProfile?: boolean; likeCount: number; likedByMe: boolean;
 };
@@ -13,6 +14,9 @@ type Props = {
   onPost: (body: string, parentId?: string) => Promise<boolean>;
   onLike: (id: string, active: boolean) => void;
   onRemove: (id: string) => void;
+  ownerId: string;
+  ownerName?: string;
+  onAuthorAction: (action: AuthorAction) => void;
 };
 const dateFormat = new Intl.DateTimeFormat('ru',{ day:'numeric', month:'short', year:'numeric' });
 const ink = ['#e6cdc1','#c5d6cf','#d3cce3','#e0d5b9','#bdcfde'];
@@ -22,7 +26,7 @@ function portrait(id: string) {
   return ink[hash%ink.length];
 }
 
-export default function CommentThread({ comments, viewer, busy, readOnly, onPost, onLike, onRemove }: Props) {
+export default function CommentThread({ comments, viewer, busy, readOnly, onPost, onLike, onRemove, ownerId, ownerName, onAuthorAction }: Props) {
   const [targetId, setTarget] = useState('');
   const [draft, setDraft] = useState('');
   const [sort,setSort] = useState('recent');
@@ -36,7 +40,7 @@ export default function CommentThread({ comments, viewer, busy, readOnly, onPost
     const byId=new Map(comments.map(c=>[c.id,c]));
     const children=new Map<string,ThreadComment[]>();
     for (const comment of comments) {
-      const parent=comment.parentId && byId.has(comment.parentId) ? comment.parentId : '';
+      const parent=!comment.pinned && comment.parentId && byId.has(comment.parentId) ? comment.parentId : '';
       if (!children.has(parent)) children.set(parent,[]);
       children.get(parent)!.push(comment);
     }
@@ -56,7 +60,7 @@ export default function CommentThread({ comments, viewer, busy, readOnly, onPost
       }
       branches.set(root.id,branch);
     }
-    roots.sort((a,b)=>(sort==='popular' ? b.likeCount-a.likeCount : 0) || (b.created??'').localeCompare(a.created??''));
+    roots.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned) || (sort==='popular' ? b.likeCount-a.likeCount : 0) || (b.created??'').localeCompare(a.created??''));
     return {byId,roots,branches,rootOf};
   },[comments,sort]);
   useEffect(()=>{
@@ -75,12 +79,14 @@ export default function CommentThread({ comments, viewer, busy, readOnly, onPost
   },[highlight,expanded]);
   const target=byId.get(targetId);
   const canPost=!!viewer && !readOnly;
+  const canModerate=canPost && viewer===ownerId;
   function renderComment(c: ThreadComment) {
     const parent=c.parentId?byId.get(c.parentId):undefined;
     return <article key={c.id} ref={highlight===c.id?focused:undefined} tabIndex={-1}
       className={styles.comment} data-highlight={highlight===c.id} aria-label={'Комментарий '+c.name}>
       <span className={styles.avatar} style={{backgroundColor:portrait(c.author)}} aria-hidden="true">{c.name.slice(0,1)}</span>
       <div className={styles.message}>
+        {c.pinned && <div className={styles.pinned}><Pin size={13}/>Закреплено автором</div>}
         <div className={styles.byline}><strong>{c.publicProfile?<Link href={'/profiles/'+c.author}>{c.name}</Link>:c.name}</strong>
           {c.created && <time dateTime={c.created}>{dateFormat.format(new Date(c.created))}</time>}</div>
         {parent && <small>в ответ {parent.name}</small>}
@@ -89,7 +95,20 @@ export default function CommentThread({ comments, viewer, busy, readOnly, onPost
           <button type="button" aria-label={'Лайк комментарию '+c.name} aria-pressed={c.likedByMe} disabled={!canPost || busy}
             onClick={()=>onLike(c.id,!c.likedByMe)}><Heart size={15} fill={c.likedByMe?'currentColor':'none'}/>{c.likeCount}</button>
           {canPost && <button type="button" disabled={busy} onClick={()=>{setTarget(c.id);field.current?.focus();}}>Ответить</button>}
-          {canPost && c.author===viewer && <button type="button" disabled={busy} onClick={()=>{if(window.confirm('Удалить свой комментарий?'))onRemove(c.id);}}>Удалить</button>}
+          {c.authorHeart && <span className={styles.authorHeart} title={ownerName ? 'Сердце от '+ownerName : 'Сердце автора'}><Heart size={13} fill="currentColor"/>От автора</span>}
+          {canModerate && <>
+            <button type="button" disabled={busy} aria-pressed={!!c.authorHeart}
+              onClick={()=>onAuthorAction({type:'authorComment',commentId:c.id,mark:'heart',active:!c.authorHeart})}>
+              {c.authorHeart?'Снять сердце':'Дать сердце'}</button>
+            <button type="button" disabled={busy} aria-pressed={!!c.pinned}
+              onClick={()=>onAuthorAction({type:'authorComment',commentId:c.id,mark:'pin',active:!c.pinned})}>
+              {c.pinned?'Открепить':'Закрепить'}</button>
+          </>}
+          {canPost && (c.author===viewer || canModerate) && <button type="button" disabled={busy} onClick={()=>{
+            if (!window.confirm('Удалить комментарий '+c.name+'? Ответы останутся в обсуждении.')) return;
+            if (canModerate) onAuthorAction({type:'authorComment',commentId:c.id,mark:'remove',active:true});
+            else onRemove(c.id);
+          }}>Удалить</button>}
         </div>
       </div>
     </article>;

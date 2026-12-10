@@ -1,9 +1,10 @@
 import { catalog, type Product } from './model';
+import { moderateComments, type AuthorAction, type AuthorMarks } from './comment-moderation';
 
 export type ShopProduct = Product & { description: string; archived: boolean; collectionTitle?: string };
 export type PublicProfile = { id: string; name: string; bio: string; public: boolean };
 export type Review = { id: string; productId: string; userId: string; name?: string; rating: number; text: string; createdAt: string };
-export type Comment = { id: string; reviewId: string; userId: string; name?: string; parentId?: string; likes?: string[]; text: string; createdAt: string };
+export type Comment = AuthorMarks & { id: string; reviewId: string; userId: string; name?: string; parentId?: string; likes?: string[]; text: string; createdAt: string };
 export type Selection = { id: string; userId: string; title: string; description: string; public: boolean; productIds: string[] };
 export type Actor = { id: string; name: string; admin: boolean };
 export type CommunityState = {
@@ -13,6 +14,7 @@ export type CommunityState = {
   favorites: { userId: string; productId: string }[];
 };
 export type CommunityAction =
+  | (AuthorAction & { reviewId: string })
   | { type: 'product'; product: ShopProduct }
   | { type: 'archive'; productId: string }
   | { type: 'profile'; name: string; bio: string; public: boolean }
@@ -84,6 +86,9 @@ export function applyCommunityAction(state: CommunityState, actor: Actor | null,
     if(s.comments.some(c=>c.id===action.id))throw Error('Комментарий уже существует.');
     if(action.parentId && !s.comments.some(c=>c.id===action.parentId && c.reviewId===action.reviewId))throw Error('Исходный комментарий недоступен.');
     s.comments.push({id:text(action.id,100),reviewId:action.reviewId,userId:actor.id,name:actor.name,parentId:action.parentId,text:text(action.text,1000),createdAt:now});
+  } else if(action.type==='authorComment') {
+    owns(s.reviews.find(r => r.id === action.reviewId)?.userId);
+    moderateComments(s.comments, c => c.reviewId === action.reviewId, action);
   } else if(action.type==='commentLike') {
     const c=s.comments.find(c=>c.id===action.commentId);
     if(!c)throw Error('Комментарий недоступен.');

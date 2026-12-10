@@ -1,3 +1,5 @@
+import { moderateComments, type AuthorAction, type AuthorMarks } from './comment-moderation';
+
 export const interestTypes: Record<string, string[]> = {
   'Кино и ТВ': ['Фильм', 'Мультфильм', 'Аниме', 'Сериал', 'Телепередача'],
   Спорт: ['Футбол', 'Баскетбол', 'Хоккей', 'Теннис', 'Скейтбординг'],
@@ -27,7 +29,7 @@ export type Interest = {
   track: string;
   trackId?: string;
 };
-export type ResponseNote = {
+export type ResponseNote = AuthorMarks & {
   created?: string;
   parentId?: string | null;
   authorPublic?: boolean;
@@ -48,6 +50,7 @@ export type ShelfData = {
   responses: ResponseNote[];
 };
 export type ShelfAction =
+  | (AuthorAction & { entry: string })
   | { type: 'save'; entry: Interest }
   | { type: 'visit'; owner: string }
   | { type: 'visibility'; category: string; shared: boolean }
@@ -180,6 +183,11 @@ export function applyShelf(
     const e = store.entries.find((row) => row.id === action.entry);
     if (!e || (actor !== e.owner && !(e.shared && published(e.owner))))
       throw Error('Запись больше недоступна.');
+    if (action.type === 'authorComment') {
+      if (e.owner !== actor) throw Error('Только автор записи может управлять комментариями.');
+      moderateComments(store.responses, c => c.entry === e.id && !c.liked, action);
+      return 0;
+    }
     const comment = (id: string) => store.responses.find(r => r.entry === e.id && !r.liked && r.id === id);
     if (action.type === 'removeComment' || action.type === 'commentLike') {
       const target = comment(action.commentId);

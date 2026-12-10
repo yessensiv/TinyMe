@@ -750,6 +750,7 @@ export default function InterestShelf({
                 </button>
               </div>
               <CommentThread key={active.id} viewer={viewer === 'guest' ? undefined : viewer} busy={busy}
+                ownerId={active.owner} onAuthorAction={action=>void act({...action,entry:active.id})}
                 comments={data.responses.filter(r => r.entry === active.id && !r.liked).map(r => ({
                   ...r, publicProfile: r.authorPublic, likeCount: r.likeCount ?? 0, likedByMe: !!r.likedByMe,
                 }))}
