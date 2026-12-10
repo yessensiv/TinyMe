@@ -15,6 +15,8 @@ import { useCommunitySession } from './community-session';
 import { Catalog, CatalogBackLink, CatalogHeading, CommunityPage, ProfilePage, SelectionPage } from './workspace';
 import { AddToSelection } from './editors';
 import workspace from './workspace.module.css';
+import profileStyles from './profile.module.css';
+import ProfileAvatar from './profile-avatar';
 
 import styles from './community.module.css';
 import item from './product.module.css';
@@ -32,7 +34,7 @@ function author(model: Model, id: string) {
 
 function Author({ model, id, avatar = false, postingName }: { model: Model; id: string; avatar?: boolean; postingName?: string }) {
   const name = visibleProfile(model,id)?.name || postingName || author(model, id);
-  const content = <>{avatar && <span className={styles.avatar} aria-hidden="true">{name.slice(0, 1)}</span>}{name}</>;
+  const content = <>{avatar && <ProfileAvatar name={name} src={visibleProfile(model,id)?.avatar} size={36}/>}<span>{name}</span></>;
   const className = avatar ? styles.author : undefined;
   return id === model.actor?.id || visibleProfile(model, id)
     ? <Link className={className} href={path('/profiles', id)}>{content}</Link>
@@ -52,7 +54,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
       router.replace(path('/profiles', model.actor.id));
     }
   }, [view, model.actor, router]);
-  return <main className={`${styles.page} ${workspace.workspace}`}>
+  return <main className={`${styles.page} ${workspace.workspace} ${view==='profile'?profileStyles.surface:''}`}>
     <header className={`${styles.header} ${workspace.navigation}`}>
       <Link href="/" className={styles.brand} aria-label="TinyMe, главная">tiny me<span>.</span></Link>
       <nav aria-label="Разделы TinyMe">
@@ -148,7 +150,7 @@ function ReviewCard({model,review:r,showProduct=false,readOnly=false}:{model:Mod
       ownerId={r.userId} ownerName={r.name} onAuthorAction={action=>void model.act({...action,reviewId:r.id})}
       comments={comments.sort((a,b) => a.createdAt.localeCompare(b.createdAt)).map(c => ({
         id:c.id, author:c.userId, name:visibleProfile(model,c.userId)?.name || c.name || author(model,c.userId),
-        body:c.text, created:c.createdAt, parentId:c.parentId, pinned:c.pinned, authorHeart:c.authorHeart, publicProfile:!!visibleProfile(model,c.userId)?.public,
+        body:c.text, created:c.createdAt, parentId:c.parentId, pinned:c.pinned, authorHeart:c.authorHeart, publicProfile:!!visibleProfile(model,c.userId)?.public,avatar:visibleProfile(model,c.userId)?.avatar,
         likeCount:c.likes?.length ?? 0, likedByMe:!!model.actor && !!c.likes?.includes(model.actor.id),
       }))}
       onPost={(text,parentId) => model.act({type:'comment',id:browserId(),reviewId:r.id,text,parentId})}

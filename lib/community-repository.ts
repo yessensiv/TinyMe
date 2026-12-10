@@ -5,6 +5,7 @@ import { browserId } from './browser-id';
 import {groupBase,readStudio,studioProducts,studioKey} from '@/domain/studio';
 import { catalog } from '@/domain/model';
 import { readWorkshopProducts } from '@/domain/workshop-catalog';
+import { normalizeProfileDetails } from '@/domain/social-profile';
 
 export const communityKey='tinyme:community:v1';
 export const communityEvent='tinyme:community-change';
@@ -78,8 +79,10 @@ async function loadCommunityRows(owner: string | null): Promise<Row[][]> {
 }
 
 export async function loadCloudCommunity(owner: string | null): Promise<CommunityState> {
-  const [products, rows] = await Promise.all([loadCloudCatalog(), loadCommunityRows(owner)]);
+  const [products, rows, social] = await Promise.all([loadCloudCatalog(), loadCommunityRows(owner), communityClient!.rpc('profile_social_snapshot')]);
+  if(social.error&&social.error.code!=='PGRST202')throw Error(`Не удалось загрузить профили: ${social.error.message}`);
   const [profiles,reviews,comments,likes,selections,entries,cart,favorites,commentLikes] = rows;
+  const enriched = social.data as {profiles:Row[];follows:Row[]}|null;
   const likesByComment = new Map<string,string[]>();
   for (const row of commentLikes) {
     const id=value(row,'comment_id');
@@ -95,7 +98,8 @@ export async function loadCloudCommunity(owner: string | null): Promise<Communit
   }
   return {version:1,
     products,
-    profiles:profiles.map(p=>({id:value(p,'user_id'),name:value(p,'name'),bio:value(p,'bio'),public:!!p.is_public})),
+    profiles:(enriched?.profiles??profiles).map(p=>({id:value(p,'user_id'),name:value(p,'name'),bio:value(p,'bio'),public:!!p.is_public,avatar:value(p,'avatar'),cover:value(p,'cover'),username:value(p,'username'),location:value(p,'location'),website:value(p,'website'),status:value(p,'status')})),
+    follows:(enriched?.follows??[]).map(f=>({followerId:value(f,'follower_id'),followingId:value(f,'following_id')})),
     reviews:reviews.map(r=>({id:value(r,'id'),productId:value(r,'product_id'),userId:value(r,'user_id'),name:value(r,'author_name'),rating:Number(r.rating),text:value(r,'body'),createdAt:value(r,'created_at')})),
     comments:comments.map(r=>({id:value(r,'id'),reviewId:value(r,'review_id'),userId:value(r,'user_id'),name:value(r,'author_name'),parentId:value(r,'parent_id')||undefined,likes:likesByComment.get(value(r,'id')),pinned:!!r.pinned,authorHeart:!!r.authorHeart,text:value(r,'body'),createdAt:value(r,'created_at')})),
     likes:likes.map(r=>({reviewId:value(r,'review_id'),userId:value(r,'user_id')})),
@@ -137,7 +141,8 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
           : [...studio.items, item];
       });
       return next;
-    case 'profile':result=await client.from('community_profiles').upsert({user_id,name:action.name.trim(),bio:action.bio.trim(),is_public:action.public}).select('user_id').single();break;
+    case 'profile':result=await client.from('community_profiles').upsert({user_id,name:action.name.trim(),bio:action.bio.trim(),is_public:action.public,...normalizeProfileDetails(action)}).select('user_id').single();break;
+    case 'follow':result=action.active?await client.from('profile_follows').upsert({follower_id:user_id,following_id:action.userId},{ignoreDuplicates:true}):await client.from('profile_follows').delete().eq('follower_id',user_id).eq('following_id',action.userId);break;
     case 'profileVisibility': {
       const profiles = client.from('community_profiles');
       if (!state.profiles.some(p => p.id === user_id)) {
@@ -161,6 +166,9 @@ export async function writeCloudCommunity(state: CommunityState, actor:Actor|nul
     case 'selection':result=await client.rpc('save_product_selection',{p_id:action.selection.id,p_title:action.selection.title,p_description:action.selection.description,p_public:action.selection.public,p_products:action.selection.productIds});break;
     case 'deleteSelection':result=await client.from('product_selections').delete().eq('id',action.id).eq('user_id',user_id);break;
   }
-  if(result?.error)throw Error(result.error.message);
+  if(result?.error){
+    if(action.type==='profile'&&result.error.code==='23505')throw Error('Это имя пользователя уже занято. Выбери другое.');
+    throw Error(result.error.message);
+  }
   return next;
 }

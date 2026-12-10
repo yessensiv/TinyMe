@@ -1,17 +1,16 @@
 'use client';
-import InterestShelf from '@/components/InterestShelf';
 import { discoverInterests, shelfChanged } from '@/lib/interest-shelves';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Image from 'next/image';
+import ProfileAvatar from './profile-avatar';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, Check, Coins, Copy, Eye, Globe, Layers, LockKeyhole, MessageCircle, Pencil, Plus, Search, ShoppingBag, SlidersHorizontal, Star, Trash2, Users, X } from 'lucide-react';
+import { ArrowUpRight, Check, Coins, Copy, Globe, Layers, LockKeyhole, Pencil, Plus, Search, ShoppingBag, SlidersHorizontal, Star, Trash2, Users, X } from 'lucide-react';
 import FurniturePreview from '@/components/FurniturePreview';
-import SignOutButton from '@/components/SignOutButton';
 import { browserId } from '@/lib/browser-id';
-import { filterProducts, ratingFor, type Review, type Selection } from '@/domain/community';
+import { filterProducts, ratingFor, type Selection } from '@/domain/community';
 import { catalogHref, emptyCatalogFilters, productFilters, readCatalogFilters, selectionCopy, selectionProducts, selectionTemplates, type CatalogFilters } from '@/domain/community-discovery';
-import { AddToSelection, ProfileEditor, SelectionEditor, type CommunityModel } from './editors';
+import { AddToSelection, SelectionEditor, type CommunityModel } from './editors';
 import base from './community.module.css';
 import ui from './workspace.module.css';
 const path = (base: string, id: string) => `${base}/${encodeURIComponent(id)}`;
@@ -244,7 +243,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
       </div>}
       {viewingPeople ? profiles.length > 0 ? <div className={ui.peopleGrid}>
         {profiles.map(profile => <Link href={path('/profiles', profile.id)} key={profile.id} className={ui.personCard}>
-          <span className={base.bigAvatar} aria-hidden="true">{profile.name.slice(0, 1)}</span>
+          <ProfileAvatar name={profile.name} src={profile.avatar} size={50}/>
           <div><h3>{profile.name}</h3>{profile.bio && <p>{profile.bio}</p>}
             <small>Подборок: {publicSelections.filter(selection => selection.userId === profile.id).length}</small>
           </div>
@@ -266,40 +265,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
     {seed && model.actor && <SelectionEditor model={model} seed={seed} onSaved={setCreated} onClose={() => setSeed(null)}/>}
   </>;
 }
-export function ProfilePage({ model, id, renderReview }: {
-    model: CommunityModel;
-    id: string;
-    renderReview: (review: Review, readOnly?: boolean) => ReactNode;
-}) {
-    const own = model.actor?.id === id;
-    const profile = model.state.profiles.find(p => p.id === id && (p.public || own));
-    const [tab, setTab] = useState<'selections' | 'reviews'>('selections'), [editing, setEditing] = useState(false), [preview, setPreview] = useState(false);
-    const [editor, setEditor] = useState<{
-        existing?: Selection;
-        seed?: {
-            title?: string;
-            description?: string;
-            productIds?: string[];
-        };
-    } | null>(null);
-    if (!profile && !own)
-        return <EmptyState title="Профиль недоступен" text="Пользователь ещё не опубликовал свой профиль."><Link className={base.primary} href="/community">В сообщество</Link></EmptyState>;
-    const selections = model.state.selections.filter(s => s.userId === id && (s.public || own && !preview));
-    const reviews = model.state.reviews.filter(r => r.userId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    const name = profile?.name ?? model.actor?.name ?? 'Пользователь';
-    function remove(selection: Selection) { if (window.confirm(`Удалить подборку «${selection.title}»? Вещи останутся в каталоге.`))
-        void model.act({ type: 'deleteSelection', id: selection.id }); }
-    return <>{own && preview && <div className={ui.previewBanner}><Eye size={18}/><span>{profile?.public ? 'Так выглядит твой публичный профиль.' : 'Профиль скрыт. Другие пользователи пока не могут его открыть.'}</span><button type="button" className={base.quiet} onClick={() => setPreview(false)}>Вернуться к управлению</button></div>}
-    <section className={ui.profileHero}><span className={base.bigAvatar}>{name.slice(0, 1)}</span><div className={ui.profileInfo}><h1>{name}</h1>{profile?.bio && <p>{profile.bio}</p>}{own && !preview ? <ProfileVisibility model={model} /> : <span className={ui.visibilityBadge}>{profile?.public ? <Globe size={14}/> : <LockKeyhole size={14}/>}{profile?.public ? 'Публичный профиль' : 'Профиль скрыт'}</span>}</div>
-      {own && !preview && <div className={ui.profileButtons}><button className={base.primary} onClick={() => setEditing(true)}><Pencil size={16}/>Редактировать</button><button className={base.quiet} onClick={() => setPreview(true)}><Eye size={16}/>Публичный вид</button><SignOutButton className={ui.textButton}/></div>}
-    </section>
-    {(!preview || profile?.public) && <><InterestShelf key={id} publicView listed={!!profile?.public} owner={id} viewer={model.actor?.id??''}/><div className={ui.communityToolbar}><div className={ui.tabs} aria-label="Содержимое профиля"><button type="button" aria-pressed={tab === 'selections'} onClick={() => setTab('selections')}><Layers size={17}/>{own && !preview ? 'Мои подборки' : 'Подборки'} <span>{selections.length}</span></button><button type="button" aria-pressed={tab === 'reviews'} onClick={() => setTab('reviews')}><MessageCircle size={17}/>Отзывы <span>{reviews.length}</span></button></div>{own && !preview && <button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Новая подборка</button>}</div>
-      <section className={ui.contentSection}>{tab === 'selections' ? <><SelectionCards model={model} selections={selections} onEdit={own && !preview ? existing => setEditor({ existing }) : undefined} onDelete={own && !preview ? remove : undefined}/>{!selections.length && <EmptyState title={own && !preview ? 'Сохрани свою первую идею' : 'Публичных подборок пока нет'} text={own && !preview ? 'Собери вещи для будущей комнаты или начни с готового шаблона.' : 'Здесь появятся подборки, которыми автор захочет поделиться.'}>{own && !preview && <><button className={base.primary} onClick={() => setEditor({})}><Plus size={16}/>Создать подборку</button><Link className={base.quiet} href="/catalog">Выбрать вещи</Link></>}</EmptyState>}</> : <>{reviews.map(r => <div key={r.id}>{renderReview(r, preview)}</div>)}{!reviews.length && <EmptyState title="Отзывов пока нет" text={own && !preview ? 'Расскажи о любимой вещи — твой опыт поможет другим.' : 'Здесь появятся впечатления автора о вещах.'}><Link className={base.primary} href="/catalog">Посмотреть каталог</Link></EmptyState>}</>}</section>
-      {own && !preview && tab === 'selections' && !selections.length && <Templates model={model} onChoose={seed => setEditor({ seed })}/>}</>}
-    {editing && own && <ProfileEditor model={model} onClose={() => setEditing(false)}/>}
-    {editor && own && <SelectionEditor model={model} existing={editor.existing} seed={editor.seed} onClose={() => setEditor(null)}/>}
-  </>;
-}
+export { default as ProfilePage } from './social-profile';
 export function SelectionPage({ model, id }: {
     model: CommunityModel;
     id: string;

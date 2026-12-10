@@ -1,13 +1,15 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { validProfileImage } from '@/domain/social-profile';
 import { ChevronDown, Heart, ListFilter, Pin, Send, X } from 'lucide-react';
 import type { AuthorAction, AuthorMarks } from '@/domain/comment-moderation';
 import styles from './comment-thread.module.css';
 
 export type ThreadComment = AuthorMarks & {
   id: string; author: string; name: string; body: string; parentId?: string | null;
-  created?: string; publicProfile?: boolean; likeCount: number; likedByMe: boolean;
+  created?: string; publicProfile?: boolean; avatar?: string; likeCount: number; likedByMe: boolean;
 };
 type Props = {
   comments: ThreadComment[]; viewer?: string; busy: boolean; readOnly?: boolean;
@@ -67,8 +69,11 @@ export default function CommentThread({ comments, viewer, busy, readOnly, onPost
     const id=new URLSearchParams(window.location.search).get('comment');
     if(!id || !rootOf.has(id) || scrolled.current===id) return;
     const root=rootOf.get(id)!;
-    if(root!==id)setExpanded(old=>old.has(root)?old:new Set([...old,root]));
-    setHighlight(id);
+    const frame=requestAnimationFrame(()=>{
+      if(root!==id)setExpanded(old=>old.has(root)?old:new Set([...old,root]));
+      setHighlight(id);
+    });
+    return()=>cancelAnimationFrame(frame);
   },[rootOf]);
   useEffect(()=>{
     if(highlight && focused.current && scrolled.current!==highlight){
@@ -84,7 +89,7 @@ export default function CommentThread({ comments, viewer, busy, readOnly, onPost
     const parent=c.parentId?byId.get(c.parentId):undefined;
     return <article key={c.id} ref={highlight===c.id?focused:undefined} tabIndex={-1}
       className={styles.comment} data-highlight={highlight===c.id} aria-label={'Комментарий '+c.name}>
-      <span className={styles.avatar} style={{backgroundColor:portrait(c.author)}} aria-hidden="true">{c.name.slice(0,1)}</span>
+      <span className={styles.avatar} style={{backgroundColor:portrait(c.author),overflow:'hidden'}} aria-hidden="true">{c.avatar&&validProfileImage(c.avatar,'avatar')?<Image unoptimized src={c.avatar} alt="" width={36} height={36} style={{width:'100%',height:'100%',objectFit:'cover'}}/>:c.name.slice(0,1)}</span>
       <div className={styles.message}>
         {c.pinned && <div className={styles.pinned}><Pin size={13}/>Закреплено автором</div>}
         <div className={styles.byline}><strong>{c.publicProfile?<Link href={'/profiles/'+c.author}>{c.name}</Link>:c.name}</strong>

@@ -1,8 +1,9 @@
 import { catalog, type Product } from './model';
 import { moderateComments, type AuthorAction, type AuthorMarks } from './comment-moderation';
+import { normalizeProfileDetails, type ProfileDetails } from './social-profile';
 
 export type ShopProduct = Product & { description: string; archived: boolean; collectionTitle?: string };
-export type PublicProfile = { id: string; name: string; bio: string; public: boolean };
+export type PublicProfile = { id: string; name: string; bio: string; public: boolean } & ProfileDetails;
 export type Review = { id: string; productId: string; userId: string; name?: string; rating: number; text: string; createdAt: string };
 export type Comment = AuthorMarks & { id: string; reviewId: string; userId: string; name?: string; parentId?: string; likes?: string[]; text: string; createdAt: string };
 export type Selection = { id: string; userId: string; title: string; description: string; public: boolean; productIds: string[] };
@@ -12,12 +13,14 @@ export type CommunityState = {
   likes: { reviewId: string; userId: string }[]; selections: Selection[];
   cart: { userId: string; productId: string; quantity: number }[];
   favorites: { userId: string; productId: string }[];
+  follows?: { followerId: string; followingId: string }[];
 };
 export type CommunityAction =
   | (AuthorAction & { reviewId: string })
   | { type: 'product'; product: ShopProduct }
   | { type: 'archive'; productId: string }
-  | { type: 'profile'; name: string; bio: string; public: boolean }
+  | ({ type: 'profile'; name: string; bio: string; public: boolean } & ProfileDetails)
+  | { type: 'follow'; userId: string; active: boolean }
   | { type: 'profileVisibility'; public: boolean }
   | { type: 'cart'; productId: string; quantity: number }
   | { type: 'favorite'; productId: string; active: boolean }
@@ -53,8 +56,15 @@ export function applyCommunityAction(state: CommunityState, actor: Actor | null,
     if(!actor.admin)throw Error('Только администратор может управлять товарами.');
     product(action.productId).archived=true;
   } else if(action.type==='profile') {
-    const profile={id:actor.id,name:text(action.name,50,2),bio:text(action.bio,500,0),public:action.public};
+    const details=normalizeProfileDetails(action);
+    if(details.username&&s.profiles.some(p=>p.id!==actor.id&&p.username===details.username))throw Error('Это имя пользователя уже занято.');
+    const profile={...s.profiles.find(p=>p.id===actor.id),...details,id:actor.id,name:text(action.name,50,2),bio:text(action.bio,500,0),public:action.public};
     s.profiles=[...s.profiles.filter(p=>p.id!==actor.id),profile];
+  } else if(action.type==='follow') {
+    if(action.userId===actor.id)throw Error('Нельзя подписаться на себя.');
+    if(action.active&&!s.profiles.some(p=>p.id===action.userId&&p.public))throw Error('Профиль недоступен для подписки.');
+    s.follows=(s.follows??[]).filter(f=>f.followerId!==actor.id||f.followingId!==action.userId);
+    if(action.active)s.follows.push({followerId:actor.id,followingId:action.userId});
   } else if(action.type==='profileVisibility') {
     const profile = s.profiles.find(p => p.id === actor.id);
     if (profile) profile.public = action.public;
