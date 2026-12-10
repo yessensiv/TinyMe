@@ -17,7 +17,7 @@
   --danger: var(--color-danger);
   --info: #7fb2f0;
   --lift: inset 0 1px rgb(255 255 255 / 4%), 0 8px 24px rgb(0 0 0 / 28%);
-  --rail: 248px;
+  --rail: 224px;
   min-height: 100dvh;
 
   color: var(--ink);
@@ -35,7 +35,7 @@
   inset: 0 auto 0 0;
   width: var(--rail);
   z-index: 12;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--panel) 48%, var(--bg));
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -49,7 +49,7 @@
 .hamburger {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-height: 40px;
   border-radius: 8px;
   padding: 8px 12px;
@@ -74,18 +74,20 @@
 .rail a[aria-current='page'] {
   background: var(--soft);
   color: var(--accent);
-  box-shadow: inset 2px 0 var(--accent);
+  box-shadow: none;
 }
 .rail .brand {
   color: var(--ink);
   font-size: 22px;
   font-weight: 750;
-  margin-bottom: 24px;
+  margin-bottom: 32px;
 }
 .group {
   padding: 16px 12px 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
 }
 .foot {
   margin-top: auto;

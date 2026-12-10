@@ -150,7 +150,7 @@ export function SelectionCards({ model, selections, onEdit, onDelete }: {
             return <article key={selection.id} className={ui.selectionCard}>
       <Link className={ui.selectionArt} href={path('/collections', selection.id)}>{products.slice(0, 3).map(p => <FurniturePreview key={p.id} product={p}/>)}{!products.length && <Layers size={36}/>}</Link>
       <div className={ui.selectionCopy}><span className={ui.visibilityBadge}>{selection.public ? <Globe size={13}/> : <LockKeyhole size={13}/>}{selection.public ? 'Публичная' : 'Личная'}</span><h3><Link href={path('/collections', selection.id)}>{selection.title}</Link></h3><p>{selection.description || 'Маленькие детали, которые хочется сохранить вместе.'}</p>
-        <div className={base.between}><small>{products.length} вещей · {products.reduce((sum, p) => sum + p.price, 0)} ◈</small>{author ? <Link className={ui.authorLink} href={path('/profiles', author.id)}>{author.name}</Link> : <small>Пользователь</small>}</div>
+        <div className={ui.selectionFooter}><small>{products.length} вещей <span>· {products.reduce((sum, p) => sum + p.price, 0)} ◈</span></small>{author ? <Link className={ui.authorLink} href={path('/profiles', author.id)}><ProfileAvatar name={author.name} src={author.avatar} size={22}/><span>{author.name}</span></Link> : <small>Пользователь</small>}</div>
         {onEdit && onDelete && selection.userId === model.actor?.id && <div className={ui.cardActions}><button className={base.quiet} type="button" onClick={() => onEdit(selection)}><Pencil size={14}/>Изменить</button><button className={base.quiet} aria-label={`Удалить подборку ${selection.title}`} type="button" disabled={model.busy} onClick={() => onDelete(selection)}><Trash2 size={15}/></button></div>}
       </div>
     </article>;
@@ -208,23 +208,27 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
     }
   }
 
-  return <>
+  return <div className={ui.communityPage}>
     <section className={ui.communityCover}>
-      <div className={ui.communityIntro}><h1>Сообщество</h1><p>Загляни в комнаты участников и узнай, что они собирают на своих полках.</p>
+      <div className={ui.communityIntro}><span className={ui.communityEyebrow}>ЛЮДИ И ВДОХНОВЕНИЕ</span><h1>Маленькие миры.<br/>Общие интересы.</h1><p>Знакомься, заглядывай в комнаты и сохраняй то, что вдохновляет.</p>
       {model.actor ? <div className={ui.heroActions}>
         <Link className={base.quiet} href={path('/profiles', model.actor.id)}><Layers size={16} aria-hidden="true"/>Мои подборки</Link>
         <button className={base.primary} type="button" onClick={() => setSeed({})}><Plus size={17} aria-hidden="true"/>Создать подборку</button>
       </div> : <Link className={base.primary} href={{ pathname: '/login', query: { next: '/community' } }}>Войти и создать подборку</Link>}
       </div>
-      <Image src="/landing/evening-clear.webp" width={520} height={360} sizes="(max-width: 680px) 36vw, 32vw" alt="" className={ui.communityRoom}/>
+      <aside className={ui.communitySummary} aria-label="Сообщество в цифрах">
+        <div className={ui.summaryAvatars}>{publicProfiles.slice(0,4).map(profile=><ProfileAvatar key={profile.id} name={profile.name} src={profile.avatar} size={42}/>)}</div>
+        <h2>У каждого — своя история</h2><p>Комнаты, находки и люди, с которыми есть что обсудить.</p>
+        <div className={ui.communityNumbers}><span><strong>{publicProfiles.length}</strong>открытых профилей</span><span><strong>{publicSelections.length}</strong>подборок участников</span></div>
+      </aside>
     </section>
     <div className={ui.communityToolbar}>
       <div className={ui.tabs} role="group" aria-label="Раздел сообщества">
         <button type="button" aria-pressed={!viewingPeople} onClick={() => changeTab('selections')}>
-          <Layers size={17} aria-hidden="true"/>Подборки участников
+          <Layers size={17} aria-hidden="true"/>Подборки <span>{publicSelections.length}</span>
         </button>
         <button type="button" aria-pressed={viewingPeople} onClick={() => changeTab('people')}>
-          <Users size={17} aria-hidden="true"/>Участники
+          <Users size={17} aria-hidden="true"/>Участники <span>{publicProfiles.length}</span>
         </button>
       </div>
       {hasEntries && <label className={ui.search}><Search size={18} aria-hidden="true"/>
@@ -237,17 +241,16 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
       <Link href={path('/collections', created.id)}>Открыть подборку</Link>
     </div>}
     <section className={ui.contentSection} aria-label={viewingPeople ? 'Участники' : 'Подборки участников'}>
-      {viewingPeople && <div className={ui.directoryTitle}>
-        <h2>Открытые профили <span>{profiles.length}</span></h2>
-        <ProfileVisibility model={model} />
-      </div>}
+      <div className={ui.directoryTitle}>
+        <div><h2>{viewingPeople?'Найди своих людей':'Находки участников'} <span>{viewingPeople?profiles.length:selections.length}</span></h2><p>{viewingPeople?'Заходи в гости и знакомься через интересы.':'Личные коллекции мебели и деталей для вдохновения.'}</p></div>
+        {viewingPeople && <ProfileVisibility model={model} />}
+      </div>
       {viewingPeople ? profiles.length > 0 ? <div className={ui.peopleGrid}>
         {profiles.map(profile => <Link href={path('/profiles', profile.id)} key={profile.id} className={ui.personCard}>
-          <ProfileAvatar name={profile.name} src={profile.avatar} size={50}/>
-          <div><h3>{profile.name}</h3>{profile.bio && <p>{profile.bio}</p>}
-            <small>Подборок: {publicSelections.filter(selection => selection.userId === profile.id).length}</small>
+          <ProfileAvatar name={profile.name} src={profile.avatar} size={56}/>
+          <div><h3>{profile.name}</h3><small>{profile.username?`@${profile.username}`:profile.location||'Участник TinyMe'}</small><p>{profile.bio||'Здесь начинается маленький мир. Загляни в комнату и познакомься поближе.'}</p>
+            <span className={ui.personFooter}><span><Layers size={13}/>{publicSelections.filter(selection => selection.userId === profile.id).length} подборок</span><span>В гости <ArrowUpRight size={14}/></span></span>
           </div>
-          <ArrowUpRight size={20} className={ui.roomArrow} aria-hidden="true"/>
         </Link>)}
       </div> : <EmptyState title={needle ? 'Участники не найдены' : 'Публичных профилей пока нет'}
         text={needle ? 'Попробуй ввести другое имя.' : 'Участники появятся здесь после того, как откроют свои профили.'}>
@@ -263,7 +266,7 @@ export function CommunityPage({ model }: { model: CommunityModel }) {
     </section>
     {!viewingPeople && <Templates model={model} onChoose={setSeed}/>}
     {seed && model.actor && <SelectionEditor model={model} seed={seed} onSaved={setCreated} onClose={() => setSeed(null)}/>}
-  </>;
+  </div>;
 }
 export { default as ProfilePage } from './social-profile';
 export function SelectionPage({ model, id }: {

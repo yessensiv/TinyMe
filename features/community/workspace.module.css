@@ -4,6 +4,76 @@
   font-size: 16px;
   padding-bottom: 80px;
 }
+
+/* Community: a compact introduction followed by people and their collections. */
+.communityPage{padding-top:28px}
+.communityPage .communityCover{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:56px;margin:0 0 32px;align-items:stretch}
+.communityPage .communityIntro{padding:16px 0}
+.communityEyebrow{font-size:10px;font-weight:600;letter-spacing:2px;color:var(--color-accent)}
+.communityPage .communityIntro h1{font:600 clamp(32px,3.3vw,46px)/1.12 var(--font-inter),sans-serif;letter-spacing:-1.7px;margin:14px 0 0}
+.communityPage .communityIntro p{font-size:14px;max-width:42ch;line-height:1.8;margin:16px 0 20px}
+.communitySummary{align-self:center;padding:26px;border:1px solid var(--social-line);border-radius:18px;background:linear-gradient(130deg,var(--color-accent-soft),transparent 80%)}
+.summaryAvatars{display:flex;padding-left:5px;margin-bottom:18px}
+.summaryAvatars>span{margin-left:-5px;border:3px solid var(--color-page);font-size:15px}
+.communitySummary h2{font-size:15px;font-weight:600;letter-spacing:-.3px;margin:0 0 8px}
+.communitySummary>p{font-size:12px;color:var(--social-muted);line-height:1.7;margin:0}
+.communityNumbers{display:flex;gap:30px;border-top:1px solid var(--social-line);margin-top:20px;padding-top:16px}
+.communityNumbers>span{display:flex;flex-direction:column;gap:6px;font-size:10px;color:var(--social-muted)}
+.communityNumbers strong{font-size:24px;font-weight:550;line-height:1;color:var(--social-text);font-variant-numeric:tabular-nums}
+.communityPage .communityToolbar{gap:20px;padding:0 0 18px;align-items:center;border-bottom:1px solid var(--social-line)}
+.communityPage .tabs{background:transparent;border:0;padding:0;gap:8px;flex-wrap:wrap}
+.communityPage .tabs button{border-radius:9px;background:transparent;color:var(--social-muted);font-size:13px!important;min-height:42px;padding:10px 14px}
+.communityPage .tabs button[aria-pressed=true]{background:var(--color-card);color:var(--color-cream)}
+.communityPage .tabs button>span{font-size:10px;opacity:.7;margin-left:6px;padding:2px 6px;border-radius:5px;background:var(--color-accent-soft)}
+.communityPage .search{background:var(--color-card);border-color:var(--social-line);border-radius:10px;min-width:0;max-width:320px;min-height:42px}
+.communityPage .search input{font-size:12px;min-width:0}
+.communityPage .search:focus-within{outline:1px solid var(--color-accent);outline-offset:0}
+.communityPage .search input:focus-visible{outline:0}
+.communityPage .contentSection{margin-top:24px}
+.communityPage .directoryTitle{align-items:center;padding:0 0 22px;gap:20px}
+.communityPage .directoryTitle h2{font:600 19px/1.4 var(--font-inter),sans-serif;letter-spacing:-.5px;display:flex;align-items:center;gap:10px}
+.communityPage .directoryTitle h2 span{font:500 11px/1.4 var(--font-inter),sans-serif;vertical-align:baseline;background:var(--color-accent-soft);padding:3px 7px;border-radius:6px}
+.directoryTitle>div>p{font-size:12px;color:var(--social-muted);margin:5px 0 0}
+.communityPage .visibilitySwitch{max-width:300px;font-size:11px;gap:9px;padding:0}
+.communityPage .visibilitySwitch strong{font-size:11px;font-weight:500}
+.communityPage .visibilitySwitch small{font-size:10px;line-height:1.5;max-width:240px;color:var(--color-caption)}
+.communityPage .peopleGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.communityPage .personCard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:24px;border:1px solid var(--social-line);border-radius:16px;background:var(--color-card);overflow:hidden;transition:border-color .18s,background .18s}
+.communityPage .personCard::before{content:'';position:absolute;top:0;left:0;right:0;height:72px;background:linear-gradient(120deg,var(--color-accent-soft),transparent)}
+.communityPage .personCard>span{border:4px solid var(--color-card);z-index:1;margin:4px 0 13px}
+.communityPage .personCard>div{width:100%}
+.communityPage .personCard h3{font-size:15px;font-weight:600;margin:0 0 4px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.communityPage .personCard small{font-size:10px;color:var(--color-caption)}
+.communityPage .personCard p{font-size:12px;line-height:1.8;min-height:44px;margin:13px 0 20px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.personFooter{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--social-line);padding-top:14px;font-size:10px;color:var(--social-muted)}
+.personFooter>span{display:flex;align-items:center;gap:5px}
+.personFooter>span:last-child{color:var(--color-cream)}
+.communityPage .personCard:hover{border-color:var(--border-control);background:var(--color-inset)}
+.selectionFooter{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--social-line);padding-top:13px}
+.selectionFooter>small{font-size:11px;white-space:nowrap;color:var(--social-muted)}
+.selectionFooter>small>span{opacity:.65}
+.selectionFooter .authorLink{display:flex;align-items:center;gap:6px;font-size:10px;max-width:48%}
+.selectionFooter .authorLink>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.communityPage .selectionGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.communityPage .selectionCard{border-radius:16px;background:var(--color-card)}
+.communityPage .selectionArt{height:155px;min-height:0;background:linear-gradient(135deg,var(--color-accent-soft),transparent);border-bottom:1px solid var(--social-line)}
+.communityPage .selectionCopy{padding:20px}
+.communityPage .selectionCopy h3{font-size:17px;font-weight:600;margin:10px 0 8px;line-height:1.5}
+.communityPage .selectionCopy>p{font-size:12px;line-height:1.8;min-height:44px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.communityPage .visibilityBadge{font-size:10px}
+.communityPage .templateSection{border-top:1px solid var(--social-line);margin-top:36px;padding-top:26px}
+.communityPage .sectionTitle h2{font-size:18px;letter-spacing:-.4px;margin:0 0 6px}
+.communityPage .sectionTitle p{font-size:12px;margin-bottom:20px}
+.communityPage .templateGrid{gap:14px}
+.communityPage .templateCard{display:grid;grid-template-columns:88px minmax(0,1fr);gap:5px 16px;padding:18px;border-radius:14px;background:transparent}
+.communityPage .templateArt{grid-column:1;grid-row:1 / span 3;min-height:90px;align-self:center;background:none}
+.communityPage .templateArt :is(canvas,img){width:40%;max-width:42px}
+.communityPage .templateCard h3{font-size:13px;margin:0 0 4px;grid-column:2}
+.communityPage .templateCard p{font-size:11px;line-height:1.7;min-height:0;grid-column:2;margin:0}
+.communityPage .templateCard>:is(button,a){grid-column:2;font-size:10px!important;padding:7px 9px;min-height:32px;margin-top:9px;justify-content:flex-start;border:0;background:var(--color-accent-soft);width:fit-content}
+@media(max-width:1000px){.communityPage .communityCover{gap:28px}.communityPage .peopleGrid,.communityPage .selectionGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.communityPage .templateGrid{grid-template-columns:1fr}.communityPage .templateCard{grid-template-columns:110px 1fr}.communityPage .templateArt{justify-content:center}}
+@media(max-width:680px){.communityPage{padding-top:20px}.communityPage .communityCover{display:block;margin-bottom:24px}.communityPage .communityIntro{padding:0}.communityPage .communityIntro h1{font-size:32px;letter-spacing:-1px}.communityPage .communityIntro p{max-width:100%}.communitySummary{display:none}.communityPage .communityToolbar{flex-direction:column;align-items:stretch;gap:14px}.communityPage .search{width:100%;max-width:none}.communityPage .directoryTitle{align-items:flex-start;gap:16px}.communityPage .visibilitySwitch{max-width:100%}.communityPage .peopleGrid,.communityPage .selectionGrid{grid-template-columns:1fr}.communityPage .personCard{padding:20px}.communityPage .personCard p{min-height:0}.communityPage .tabs button{flex:1;justify-content:center;font-size:12px!important;padding-inline:10px}.communityPage .tabs{display:flex}.communityPage .templateCard{grid-template-columns:90px 1fr}}
+@media(prefers-reduced-motion:reduce){.communityPage .personCard{transition:none}}
 .workspace.workspace small { font-size: 12px; }
 .workspace .navigation { gap: 20px; }
 .navigation nav { font-size: 14px; align-items: center; }

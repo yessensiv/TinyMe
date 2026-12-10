@@ -622,8 +622,8 @@ export default function InterestShelf({
           }}
         />
       ) : active ? (
-        <article className={styles.detail}>
-          <div className={styles.row}>
+        <article className={`${styles.detail} ${styles.entryDetail}`}>
+          <div className={`${styles.row} ${styles.detailNav}`}>
             <button onClick={() => setSelected('')}>
               <ArrowLeft size={15} />
               {publicView ? 'Вернуться на полку' : 'Назад'}
@@ -635,6 +635,7 @@ export default function InterestShelf({
               </button>
             )}
           </div>
+          <div className={styles.entryMain}>
           {active.category === 'Дневник' ? (
             <section className={styles.journalPage}>
               <PageDate created={active.created} />
@@ -642,16 +643,16 @@ export default function InterestShelf({
               <p className={styles.handwriting}>{active.caption}</p>
             </section>
           ) : <>
+          <header className={styles.entryHeading}>
+            <div><span>{active.category}</span><PageDate created={active.created}/></div>
+            <h2>{active.title}</h2>
+          </header>
           <div className={styles.stage}>
             <>{shapeOf(active)?<Artifact key={active.id} interactive entry={active}/>:<Cover entry={active}/>}</>{sticker(active)}
-            {active.caption && !['ticket','vinyl'].includes(shapeOf(active)??'') && <blockquote>{active.caption}</blockquote>}
           </div>
-          <div className={styles.row}>
-            <h2>{active.title}</h2>
-            <span>{new Date(active.created).toLocaleDateString('ru-RU')}</span>
-          </div>
+          {active.caption && <p className={styles.entryCaption}>{active.caption}</p>}
           </>}
-          <p>
+          <p className={styles.entryMetadata}>
             {[
               active.medium,
               active.category === 'Кино и ТВ'
@@ -714,6 +715,7 @@ export default function InterestShelf({
                   {e.title}
                 </button>
               ))}
+          </div>
           </div>
           {active.shared && (
             <section className={styles.thread}>

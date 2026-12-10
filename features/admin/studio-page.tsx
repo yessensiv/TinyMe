@@ -93,7 +93,7 @@ export function StudioPage({ section }: { section: Section }) {
     palette.current?.showModal();
   }
   useEffect(() => {
-    collapse(localStorage.getItem('tinyme:compact-sidebar') === '1');
+    const restoreSidebar = requestAnimationFrame(() => collapse(localStorage.getItem('tinyme:compact-sidebar') === '1'));
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -115,7 +115,7 @@ export function StudioPage({ section }: { section: Section }) {
       if (e.key === 'Escape') setMenu(false);
     };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    return () => { cancelAnimationFrame(restoreSidebar); window.removeEventListener('keydown', key); };
   }, [section, router, canEditItems]);
   const save: Save = async (label, change) => {
     try {
@@ -198,7 +198,7 @@ export function StudioPage({ section }: { section: Section }) {
           </button>
         </header>
         <section className={css.shell}>
-          <div className={css.content}>
+          <div className={css.content} data-section={section}>
             <h1>{pages[section][0]}</h1>
             <p className={css.subtitle}>{descriptions[section]}</p>
             {communityCloud && data && !error && ['items', 'categories', 'collections'].includes(section) && (
@@ -219,6 +219,10 @@ export function StudioPage({ section }: { section: Section }) {
               <>
                 {section === 'overview' && (
                   <>
+                    <div className={css.overviewWelcome}>
+                      <div><span>ТВОЯ ТВОРЧЕСКАЯ СТУДИЯ</span><h2>Всё для маленьких миров.</h2><p>Добавляй новые вещи и поддерживай порядок в коллекциях.</p></div>
+                      <div>{canEditItems && <Link className={css.quickPrimary} href="/admin/items?new=1"><Plus size={17}/>Добавить вещь</Link>}<Link className={css.quickSecondary} href="/catalog"><ArrowUpRight size={16}/>Открыть каталог</Link></div>
+                    </div>
                     <div className={css.metrics}>
                       {[
                         ['Вещи', data.items.length, 'items'],
@@ -322,7 +326,7 @@ export function StudioPage({ section }: { section: Section }) {
                             </small>
                           </div>
                         ))}
-                        {!data.history.length && <p>Здесь появится история изменений мастерской.</p>}
+                        {!data.history.length && <div className={css.historyEmpty}><Layers size={24}/><h3>Пока всё спокойно</h3><p>Созданные вещи и изменения команды появятся здесь.</p></div>}
                       </div>
                     </div>
                   </>
