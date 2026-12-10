@@ -1,11 +1,17 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, Heart, MessageCircleReply, X } from 'lucide-react';
+import { Bell, Heart, MessageCircleReply, Pin, X } from 'lucide-react';
 import { communityClient } from '@/lib/community-client';
 import styles from './social-inbox.module.css';
 
+const eventTypes = {
+  like: { icon: Heart, label: 'Лайк от' },
+  reply: { icon: MessageCircleReply, label: 'Ответ от' },
+  pin: { icon: Pin, label: 'Твой комментарий закреплён ·' },
+  author_heart: { icon: Heart, label: 'Сердце автора ·' },
+};
 type Event = {
-  id: string; kind: 'like' | 'reply'; read: boolean; name: string; comment: string;
+  id: string; kind: keyof typeof eventTypes; read: boolean; name: string; comment: string;
   entry: string | null; profile: string | null; product: string | null; excerpt: string; created: string;
 };
 type Inbox = { items: Event[]; unread: number; more: boolean };
@@ -60,13 +66,15 @@ export default function SocialInbox() {
       <header><h2>Уведомления</h2><button type="button" aria-label="Закрыть уведомления" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
       {error && <p role="alert">{error} <button onClick={()=>void refresh()}>Обновить</button></p>}
       {!page && !error && <p role="status">Загружаем…</p>}
-      {page?.items.map(event => <button type="button" key={event.id} className={styles.event} data-unread={!event.read}
+      {page?.items.map(event => {
+        const { icon: Icon, label } = eventTypes[event.kind];
+        return <button type="button" key={event.id} className={styles.event} data-unread={!event.read}
         disabled={!!opening} onClick={()=>void visit(event)}>
-        <span className={styles.icon}>{event.kind==='like'?<Heart size={18}/>:<MessageCircleReply size={18}/>}</span>
-        <span>{event.kind==='like'?'Лайк от ':'Ответ от '}<strong>{event.name}</strong>
+        <span className={styles.icon}><Icon size={18} fill={event.kind==='author_heart'?'currentColor':'none'} aria-hidden="true"/></span>
+        <span>{label} <strong>{event.name}</strong>
           <small>{event.excerpt}</small><time dateTime={event.created}>{formatDate.format(new Date(event.created))}</time></span>
-      </button>)}
-      {page && !page.items.length && <p>{cursor?'На этой странице уведомлений больше нет.':'Здесь появятся ответы и лайки на твои комментарии.'}</p>}
+      </button>; })}
+      {page && !page.items.length && <p>{cursor?'На этой странице уведомлений больше нет.':'Здесь появятся ответы, лайки, закрепы и сердца автора на твои комментарии.'}</p>}
       {(!!cursor || page?.more) && <footer>
         {!!cursor && <button onClick={()=>setCursors(old=>old.slice(0,-1))}>Новее</button>}
         {page?.more && <button onClick={()=>setCursors(old=>[...old,page.items[page.items.length-1].id])}>Старее</button>}
