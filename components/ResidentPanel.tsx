@@ -26,16 +26,16 @@ const activities = [
   { action: 'walk', label: 'Прогуляться', icon: Footprints },
 ] as const;
 export default function ResidentPanel(p: Props) {
-  const panel = useFloatingPanel<HTMLDetailsElement>();
-  useEffect(() => { if (p.atmosphereOpen) panel.ref.current?.removeAttribute('open'); }, [p.atmosphereOpen, panel.ref]);
+  const { ref: panelRef, style: panelStyle, dragging, handle } = useFloatingPanel<HTMLDetailsElement>();
+  useEffect(() => { if (p.atmosphereOpen) panelRef.current?.removeAttribute('open'); }, [p.atmosphereOpen, panelRef]);
   const status = p.mode === 'hidden' ? 'Житель скрыт' : p.disabled ? 'Ждёт, пока закончишь обустройство' :
     p.mode === 'paused' ? 'На паузе' : !p.motion ? `${p.status} · без анимации` : p.status;
-  return <details ref={panel.ref} style={panel.style} data-dragging={panel.dragging} onToggle={event=>{if(event.currentTarget.open)p.onOpen?.();}} className="resident-panel resident-growth-panel floating-room-panel" aria-label="Житель комнаты">
+  return <details ref={panelRef} style={panelStyle} data-dragging={dragging} onToggle={event=>{if(event.currentTarget.open)p.onOpen?.();}} className="resident-panel resident-growth-panel floating-room-panel" aria-label="Житель комнаты">
     <summary className="resident-heading">
       <div className="resident-avatar" aria-hidden="true"><UserRound size={22} strokeWidth={1.75}/></div>
       <div className="resident-name"><strong>Житель комнаты</strong><span role="status" aria-live="polite">{status}</span></div>
       <span className="resident-expand">Занятия и внешность <ChevronDown size={16}/></span>
-      <FloatingPanelHandle label="Переместить окно жителя комнаты" handle={panel.handle} />
+      <FloatingPanelHandle label="Переместить окно жителя комнаты" handle={handle} />
     </summary>
       <div className="resident-header-controls"><button className="button secondary" disabled={!p.styleReady} onClick={p.onStyle}><Shirt size={16} strokeWidth={1.75}/>Внешность</button>
       <Select aria-label="Поведение жителя" disabled={!p.styleReady} value={p.mode} onValueChange={value => p.onMode(value as ResidentMode)}

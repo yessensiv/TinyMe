@@ -743,6 +743,7 @@ section.privateShelf label select option:checked{background:var(--color-inset);c
 .privateShelf .editor[data-collection=true] label{font-size:11px;color:var(--color-secondary);gap:8px}
 section.privateShelf .editor[data-collection=true] label :is(input:not([type=checkbox]),textarea),section.privateShelf .editor[data-collection=true] label select{background:var(--color-page);color:var(--color-text);border:1px solid var(--line);border-radius:9px;padding:10px 12px;box-shadow:none;font-size:12px;background-image:none}
 .privateShelf .editor[data-collection=true] :is(input,textarea)::placeholder{color:var(--color-caption)}
+.space.privateShelf .editor[data-collection=true] label :is(input:not([type=checkbox]),textarea,select):focus-visible{outline:none;box-shadow:none;border-color:var(--color-accent)}
 .privateShelf .editor[data-collection=true] .primary:disabled{background:var(--color-inset);color:var(--color-caption);border-color:var(--line)}
 .privateShelf .editor[data-collection=true]>.row>button{background:transparent;min-width:34px;padding:8px}
 .privateShelf :is(button,a,input,select,textarea):focus-visible{outline:1px solid var(--color-accent);outline-offset:2px}
