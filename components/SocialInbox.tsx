@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Bell, Heart, MessageCircleReply, Pin, X } from 'lucide-react';
+import { Bell, ChevronLeft, ChevronRight, Heart, MessageCircleReply, Pin, X } from 'lucide-react';
 import { communityClient } from '@/lib/community-client';
 import styles from './social-inbox.module.css';
 
@@ -20,19 +20,30 @@ const formatDate = new Intl.DateTimeFormat('ru', {day:'numeric', month:'short',h
 export default function SocialInbox({ owner }: { owner: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const generation = useRef(0);
+  const seen = useRef(new Set<string>());
+  const pendingReads = useRef(new Set<string>());
+  const saving = useRef(false);
   const [page,setPage] = useState<Inbox>();
   const [cursors,setCursors] = useState<string[]>([]);
   const [error,setError] = useState('');
   const [opening,setOpening] = useState('');
+  const [reload, setReload] = useState(0);
+  const [readError, setReadError] = useState(false);
   const cursor = cursors.at(-1) ?? null;
   const refresh = useCallback(async (signal?: AbortSignal) => {
     if (!communityClient) return;
     const serial = ++generation.current;
     const request = communityClient.rpc('comment_inbox',{before_id:cursor});
     const result = await (signal ? request.abortSignal(signal) : request);
-    if (signal?.aborted || generation.current !== serial) return;
+    if (signal?.aborted || generation.current !== serial || saving.current) return;
     if (result.error) { setError('Не удалось загрузить уведомления.'); return; }
-    setPage(result.data as Inbox);
+    const next = result.data as Inbox;
+    if (dialog.current?.open) {
+      for (const item of next.items) {
+        if (!item.read) seen.current.add(item.id);
+      }
+    }
+    setPage(next);
     setError('');
   },[cursor]);
   useEffect(() => {
@@ -42,7 +53,7 @@ export default function SocialInbox({ owner }: { owner: string }) {
       window.clearTimeout(initialLoad);
       request.abort();
     };
-  },[refresh]);
+  },[refresh, reload]);
   const refreshCurrentPage = useEffectEvent(() => { void refresh(); });
   useEffect(() => {
     const client = communityClient;
@@ -79,6 +90,51 @@ export default function SocialInbox({ owner }: { owner: string }) {
       void client.removeChannel(channel);
     };
   }, [owner]);
+  function openInbox() {
+    dialog.current?.showModal();
+    if (cursor) {
+      setCursors([]);
+    } else {
+      for (const item of page?.items ?? []) {
+        if (!item.read) seen.current.add(item.id);
+      }
+      void refresh();
+    }
+  }
+
+  async function closeInbox() {
+    if (!communityClient || !seen.current.size) return;
+    const viewed = new Set(seen.current);
+    seen.current.clear();
+    for (const id of pendingReads.current) viewed.delete(id);
+    if (!viewed.size) return;
+
+    for (const id of viewed) pendingReads.current.add(id);
+    setPage(current => current && ({
+      ...current,
+      unread: Math.max(0, current.unread - viewed.size),
+      items: current.items.map(item => viewed.has(item.id) ? { ...item, read: true } : item),
+    }));
+    if (saving.current) return;
+
+    saving.current = true;
+    setReadError(false);
+    try {
+      while (pendingReads.current.size) {
+        const ids = Array.from(pendingReads.current).slice(0, 100);
+        const { error: updateError } = await communityClient.rpc('read_comment_notifications', { notification_ids: ids });
+        for (const id of ids) pendingReads.current.delete(id);
+        if (updateError) setReadError(true);
+      }
+    } catch {
+      pendingReads.current.clear();
+      setReadError(true);
+    } finally {
+      saving.current = false;
+      setReload(current => current + 1);
+    }
+  }
+
   async function visit(event: Event) {
     if (!communityClient || opening) return;
     setOpening(event.id);
@@ -94,28 +150,48 @@ export default function SocialInbox({ owner }: { owner: string }) {
   if (!communityClient) return null;
   return <>
     <button type="button" className={styles.bell} aria-label={'Уведомления'+(page?.unread ? ', непрочитано '+page.unread : '')}
-      aria-haspopup="dialog" onClick={() => { dialog.current?.showModal(); if (cursor) setCursors([]); else void refresh(); }}>
+      aria-haspopup="dialog" onClick={openInbox}>
       <Bell size={19}/>{!!page?.unread && <span>{page.unread>99?'99+':page.unread}</span>}
     </button>
-    <dialog ref={dialog} className={styles.panel} aria-label="Уведомления" onClick={e=>{if (e.target===dialog.current) {
+    <dialog ref={dialog} className={styles.panel} aria-labelledby="comment-inbox-title" onClose={() => void closeInbox()} onClick={e=>{if (e.target===dialog.current) {
       const box=dialog.current.getBoundingClientRect();
       if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.current.close();
     }}}>
-      <header><h2>Уведомления</h2><button type="button" aria-label="Закрыть уведомления" onClick={()=>dialog.current?.close()}><X size={18}/></button></header>
-      {error && <p role="alert">{error} <button onClick={()=>void refresh()}>Обновить</button></p>}
-      {!page && !error && <p role="status">Загружаем…</p>}
-      {page?.items.map(event => {
-        const { icon: Icon, label } = eventTypes[event.kind];
-        return <button type="button" key={event.id} className={styles.event} data-unread={!event.read}
-        disabled={!!opening} onClick={()=>void visit(event)}>
-        <span className={styles.icon}><Icon size={18} fill={event.kind==='author_heart'?'currentColor':'none'} aria-hidden="true"/></span>
-        <span>{label} <strong>{event.name}</strong>
-          <small>{event.excerpt}</small><time dateTime={event.created}>{formatDate.format(new Date(event.created))}</time></span>
-      </button>; })}
-      {page && !page.items.length && <p>{cursor?'На этой странице уведомлений больше нет.':'Здесь появятся ответы, лайки, закрепы и сердца автора на твои комментарии.'}</p>}
+      <header className={styles.header}>
+        <div>
+          <h2 id="comment-inbox-title">Уведомления</h2>
+          {page && <span className={styles.summary}>{page.unread ? `Непрочитанные · ${page.unread}` : 'Всё прочитано'}</span>}
+        </div>
+        <button type="button" aria-label="Закрыть уведомления" onClick={()=>dialog.current?.close()}><X size={18}/></button>
+      </header>
+      <div className={styles.list}>
+        {readError && <p className={styles.message} role="alert">Не удалось сохранить статус прочтения.</p>}
+        {error && <p className={styles.message} role="alert">{error} <button onClick={()=>void refresh()}>Обновить</button></p>}
+        {!page && !error && <p className={styles.message} role="status">Загружаем…</p>}
+        {page?.items.map(event => {
+          const { icon: Icon, label } = eventTypes[event.kind];
+          return <button type="button" key={event.id} className={styles.event} data-unread={!event.read}
+            disabled={!!opening} onClick={()=>void visit(event)}>
+            <span className={styles.icon} data-kind={event.kind}>
+              <Icon size={17} fill={event.kind==='author_heart'?'currentColor':'none'} aria-hidden="true"/>
+            </span>
+            <span className={styles.copy}>
+              <span className={styles.eventTitle}>{label} <strong>{event.name}</strong></span>
+              <small>{event.excerpt}</small>
+              <time dateTime={event.created}>{formatDate.format(new Date(event.created))}</time>
+            </span>
+            {!event.read && <span className={styles.dot} aria-label="Непрочитано"/>}
+          </button>;
+        })}
+        {page && !page.items.length && <div className={styles.empty}>
+          <Bell size={22} aria-hidden="true"/>
+          <p>{cursor ? 'На этой странице больше нет уведомлений.' : 'Пока нет уведомлений'}</p>
+          {!cursor && <span>Здесь появятся ответы и реакции на твои комментарии.</span>}
+        </div>}
+      </div>
       {(!!cursor || page?.more) && <footer>
-        {!!cursor && <button onClick={()=>setCursors(old=>old.slice(0,-1))}>Новее</button>}
-        {page?.more && <button onClick={()=>setCursors(old=>[...old,page.items[page.items.length-1].id])}>Старее</button>}
+        {!!cursor && <button onClick={()=>setCursors(old=>old.slice(0,-1))}><ChevronLeft size={15}/> Новее</button>}
+        {page?.more && <button onClick={()=>setCursors(old=>[...old,page.items[page.items.length-1].id])}>Старее <ChevronRight size={15}/></button>}
       </footer>}
     </dialog>
   </>;
