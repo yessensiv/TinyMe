@@ -24,6 +24,9 @@ import {
   UsersRound,
   MessagesSquare,
   Coins,
+  Contact,
+  Star,
+  MessageCircle,
 } from 'lucide-react';
 import { useLocalAccount } from '@/lib/use-local-account';
 import { communityCloud } from '@/lib/community-repository';
@@ -45,6 +48,9 @@ const pages = {
   collections: ['Коллекции', Layers],
   music: ['Музыка', Music2],
   publications: ['Публикации', MessagesSquare],
+  profiles: ['Публичные профили', Contact],
+  reviews: ['Отзывы о товарах', Star],
+  comments: ['Комментарии', MessageCircle],
   wallet: ['Операции с монетами', Coins],
   settings: ['Настройки', Settings2],
   users: ['Пользователи', UsersRound],
@@ -81,7 +87,7 @@ export function StudioPage({ section }: { section: Section }) {
   const palette = useRef<HTMLDialogElement>(null);
   const workspaceAccess = useStudioWorkspaceAccess();
   const access = workspaceAccess ?? (account?.role === 'admin' ? fullStudioAccess : { full: false, sections: [] });
-  const allowed = (key: string) => canOpenStudioSection(access, key) && (communityCloud || !['publications', 'wallet', 'users'].includes(key));
+  const allowed = (key: string) => canOpenStudioSection(access, key) && (communityCloud || !['publications', 'profiles', 'reviews', 'comments', 'wallet', 'users'].includes(key));
   const visiblePages = Object.entries(pages).filter(([key]) => allowed(key));
   const canEditItems = allowed('items');
   const descriptions = {
@@ -91,6 +97,9 @@ export function StudioPage({ section }: { section: Section }) {
     collections: 'Состав и оформление тематических подборок.',
     music: 'Треки и плейлисты для комнаты.',
     publications: 'Открытые записи увлечений и подборки участников.',
+    profiles: 'Найди участника, посмотри его открытую комнату или скрой профиль из сообщества.',
+    reviews: 'Оценки и отзывы участников о товарах каталога.',
+    comments: 'Обсуждения на публичных полках и под отзывами магазина.',
     wallet: 'Начисления, покупки и баланс участника после каждой операции.',
     settings: 'Экономика комнаты и настройки витрины.',
     users: 'Управление доступом команды к Мастерской.',
@@ -147,8 +156,8 @@ export function StudioPage({ section }: { section: Section }) {
         </Link>
         {visiblePages.map(([key, [label, Icon]]) => (
           <div key={key}>
-            {(key === 'items' || key === 'publications' || key === 'settings') && (
-              <div className={theme.group}>{key === 'items' ? 'Контент' : key === 'publications' ? 'Участники и активность' : 'Система'}</div>
+            {(key === 'items' || key === 'wallet') && (
+              <div className={theme.group}>{key === 'items' ? 'Контент' : 'Система'}</div>
             )}
             <Link
               onClick={() => setMenu(false)}
@@ -214,7 +223,7 @@ export function StudioPage({ section }: { section: Section }) {
             {!allowed(section) ? (
               <div className={css.box}><p role="alert">У твоего аккаунта нет доступа к этому разделу.</p><Link href="/admin">В обзор Мастерской</Link></div>
             ) : section === 'users' && account ? <StudioUsers self={account.id} /> :
-              section === 'publications' || section === 'wallet' ? <StudioOperations key={section} section={section} /> : (
+              section === 'publications' || section === 'profiles' || section === 'reviews' || section === 'comments' || section === 'wallet' ? <StudioOperations key={section} section={section} /> : (
               <>
               {error && <p role="alert">{error}</p>}
               {!data ? (

@@ -8,15 +8,24 @@ import { Drawer } from './studio-ui';
 import css from './studio-operations.module.css';
 
 const pageSize = 25;
-type Section = 'publications' | 'wallet';
-type Publication = { id: string; owner_id: string; author: string; title: string; excerpt: string | null };
+const filters = {
+  publications: [['interest','Увлечения на полках'],['selection','Подборки участников']],
+  profiles: [['profile','Открытые профили']],
+  reviews: [['review','Отзывы о товарах']],
+  comments: [['interestComment','На полках участников'],['reviewComment','Под отзывами']],
+  wallet: [['all','Все операции'],['credit','Начисления'],['debit','Списания']],
+} as const;
+type Section = keyof typeof filters;
+type Publication = { id: string; owner_id: string; author: string; title: string; excerpt: string | null; product?: string; entry_id?: string };
 type Operation = { id: string; owner_id: string; author: string; delta: number; balance_after: number; created_at: string };
 type Result = { items: (Publication | Operation)[]; next: boolean };
 const moment = new Intl.DateTimeFormat('ru', { dateStyle: 'short', timeStyle: 'short' });
 
 export function StudioOperations({ section }: { section: Section }) {
-  const publications = section === 'publications';
-  const [filter, setFilter] = useState(publications ? 'interest' : 'all');
+  const publications = section !== 'wallet';
+  const [filter, setFilter] = useState<string>(filters[section][0][0]);
+  const remove = section === 'reviews' || section === 'comments';
+  const action = remove ? 'Удалить' : section === 'profiles' ? 'Скрыть профиль' : 'Снять с показа';
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
@@ -36,7 +45,7 @@ export function StudioOperations({ section }: { section: Section }) {
         if (!communityClient) throw Error();
         const args = { p_search: search, p_offset: page * pageSize };
         const request = publications
-          ? communityClient.rpc('studio_publications', { ...args, p_kind: filter })
+          ? communityClient.rpc(section === 'publications' ? 'studio_publications' : 'studio_public_content', { ...args, p_kind: filter })
           : communityClient.rpc('studio_wallet_activity', { ...args, p_direction: filter });
         const { data, error } = await request.abortSignal(controller.signal);
         if (error) throw error;
@@ -48,7 +57,7 @@ export function StudioOperations({ section }: { section: Section }) {
     }
     void load();
     return () => { active = false; controller.abort(); };
-  }, [key, filter, publications, search, page]);
+  }, [key, filter, publications, search, page, section]);
 
   function find(event: FormEvent) {
     event.preventDefault();
@@ -60,14 +69,14 @@ export function StudioOperations({ section }: { section: Section }) {
     setBusy(true);
     setActionError('');
     try {
-      const { error } = await communityClient.rpc('studio_unpublish', { p_kind: filter, p_id: selected.id });
+      const { error } = await communityClient.rpc(section === 'publications' ? 'studio_unpublish' : 'studio_moderate_content', { p_kind: filter, p_id: selected.id });
       if (error && error.code !== 'P0002') throw error;
-      setNotice(error ? 'Эта публикация уже снята с показа.' : 'Публикация снята с показа и сохранена у автора.');
+      setNotice(error ? 'Материал уже недоступен.' : remove ? 'Удалено. Действие записано в журнал.' : 'Материал снят с публичного показа.');
       setSelected(undefined);
       if (page && current?.result?.items.length === 1) setPage(page - 1);
       refresh(n => n + 1);
     } catch {
-      setActionError('Не удалось снять публикацию с показа. Повтори попытку.');
+      setActionError('Не удалось сохранить изменение. Повтори попытку.');
     } finally {
       setBusy(false);
     }
@@ -75,12 +84,11 @@ export function StudioOperations({ section }: { section: Section }) {
 
   return <section className={css.panel} aria-label={publications ? 'Публичные материалы' : 'История кошельков'}>
     <form className={css.tools} onSubmit={find}>
-      <label>{publications ? 'Материалы' : 'Операции'}
+      {filters[section].length > 1 && <label>{publications ? 'Материалы' : 'Операции'}
         <select value={filter} onChange={e => { setFilter(e.target.value); setPage(0); setNotice(''); }}>
-          {publications ? <><option value="interest">Увлечения на полках</option><option value="selection">Подборки участников</option></> :
-            <><option value="all">Все операции</option><option value="credit">Начисления</option><option value="debit">Списания</option></>}
+          {filters[section].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-      </label>
+      </label>}
       <label>{publications ? 'Название или автор' : 'Имя или ID участника'}
         <input type="search" maxLength={120} value={input} onChange={e => setInput(e.target.value)}/>
       </label>
@@ -94,8 +102,8 @@ export function StudioOperations({ section }: { section: Section }) {
       <ul className={css.list}>{current.result.items.map(row => <li key={row.id}>
         {'title' in row ? <>
           <div className={css.detail}><strong>{row.title}</strong><small>{row.author}</small>{row.excerpt && <p>{row.excerpt}</p>}</div>
-          <div className={css.actions}><Link href={filter === 'interest' ? '/profiles/'+row.owner_id : '/collections/'+row.id}>{filter === 'interest' ? 'К профилю' : 'К подборке'} <ArrowUpRight size={15}/></Link>
-          <button onClick={() => {setSelected(row); setActionError('');}}><EyeOff size={16}/>Снять с показа</button></div>
+          <div className={css.actions}><Link href={row.product ? '/catalog/'+encodeURIComponent(row.product)+(filter === 'reviewComment' ? '?comment='+row.id : '') : filter === 'selection' ? '/collections/'+row.id : '/profiles/'+row.owner_id+(row.entry_id ? '?entry='+row.entry_id+'&comment='+row.id : '')}>Открыть <ArrowUpRight size={15}/></Link>
+          <button onClick={() => {setSelected(row); setActionError('');}}><EyeOff size={16}/>{action}</button></div>
         </> : <>
           <div className={css.detail}><strong>{row.author}</strong><small>{row.owner_id}</small></div>
           <div className={css.amount} data-credit={row.delta>0}>{row.delta>0 ? <ArrowDownLeft size={18}/> : <ArrowUpRight size={18}/>}
@@ -108,11 +116,13 @@ export function StudioOperations({ section }: { section: Section }) {
         <button disabled={!current.result.next} onClick={() => setPage(page+1)}>Дальше</button>
       </nav>}
     </>}
-    {selected && <Drawer modal title="Снять публикацию с показа?" close={() => {if (!busy) setSelected(undefined);}}>
-      <div className={css.confirm}><p>«{selected.title}» исчезнет из публичного просмотра. Автор сможет открыть материал у себя и опубликовать его снова.</p>
+    {selected && <Drawer modal title={action+'?'} close={() => {if (!busy) setSelected(undefined);}}>
+      <div className={css.confirm}><p>{section === 'reviews' ? 'Отзыв о «'+selected.title+'», его оценки полезности и все комментарии будут удалены безвозвратно.' :
+        section === 'comments' ? 'Комментарий «'+selected.excerpt+'» будет удалён безвозвратно. Ответы других участников сохранятся.' :
+        '«'+selected.title+'» исчезнет из публичного просмотра. Автор сможет открыть материал у себя и опубликовать его снова.'}</p>
       {actionError && <p role="alert">{actionError}</p>}
       <div className={css.actions}><button disabled={busy} onClick={() => setSelected(undefined)}>Отмена</button>
-      <button disabled={busy} onClick={() => void unpublish()}>{busy ? 'Снимаем…' : 'Снять с показа'}</button></div></div>
+      <button disabled={busy} onClick={() => void unpublish()}>{busy ? 'Сохраняем…' : action}</button></div></div>
     </Drawer>}
   </section>;
 }

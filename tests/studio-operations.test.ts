@@ -51,6 +51,31 @@ test('studio lists only published content, records withdrawals and restricts wal
     assert.equal((await db.query("select action from studio_activity_log")).rows.length,2);
     assert.deepEqual((await db.query("select shared,entry->>'caption' as caption from tinyme_interests.entries where id=$1",[entry])).rows,[{shared:false,caption:'Заметка'}]);
     assert.equal((await db.query<{is_public:boolean}>('select is_public from product_selections')).rows[0].is_public,false);
+    await db.exec(`
+      alter table community_profiles add column bio text default '';
+      create table catalog_items(id text primary key,name text);
+      create table product_reviews(id uuid primary key,user_id uuid,product_id text,rating integer,body text);
+      create table review_comments(id uuid primary key,user_id uuid,review_id uuid references product_reviews on delete cascade,body text);
+      create table tinyme_interests.responses(id uuid primary key,author uuid,name text,entry uuid,body text,liked boolean);
+      insert into catalog_items values ('lamp','Лампа');
+      insert into product_reviews values ('${collection}','${owner}','lamp',5,'Свет');
+      insert into review_comments values ('${entry}','${hiddenOwner}','${collection}','Привет');
+      insert into tinyme_interests.responses values ('${entry}','${owner}','Мира','${entry}','Ответ',false);
+    `);
+    await db.exec(await readFile(new URL('../supabase/migrations/20261210171000_studio_public_content.sql',import.meta.url),'utf8'));
+    await db.exec("set role authenticated; set test.access='partial'");
+    const readContent = (type:string) => db.query('select * from studio_public_content($1,\'\',0)',[type]);
+    const moderate = (kind:string,id:string) => db.query('select studio_moderate_content($1,$2)',[kind,id]);
+    await assert.rejects(readContent('review'),/Full studio access required/);
+    await assert.rejects(moderate('profile',owner),/Full studio access required/);
+    await db.exec("set test.access='full'");
+    for (const kind of ['profile','review','reviewComment']) assert.equal((await readContent(kind)).rows.length,1);
+    assert.equal((await readContent('interestComment')).rows.length,0);
+    await assert.rejects(moderate('interestComment',entry),/no longer available/);
+    await moderate('reviewComment',entry);
+    await moderate('review',collection);
+    await moderate('profile',owner);
+    for (const kind of ['profile','review','reviewComment']) assert.equal((await readContent(kind)).rows.length,0);
   } finally {
     await db.close();
   }
