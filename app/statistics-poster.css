@@ -2,6 +2,8 @@
 .immersive[data-view="stats"] .main {
  .music-statistics{--listen-lilac:var(--color-accent);max-width:1200px;margin-inline:auto;font-family:Inter,sans-serif;}
  .listening-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:0 0 24px;}
+ .listening-heading>div:first-child{flex:1;min-width:0;padding-right:0;}
+ .listening-heading .listening-period{width:auto;max-width:100%;flex:0 0 auto;margin-top:0;}
  .listening-eyebrow{display:block;font-size:12px;font-weight:600;letter-spacing:1.6px;color:var(--color-accent);margin-bottom:10px;}
  .listening-heading h1{font-family:Inter,sans-serif;font-size:36px;font-weight:600;line-height:1.2;letter-spacing:-1.2px;margin:0 0 8px;}
  .listening-heading p{font-size:14px;line-height:1.6;color:var(--color-text-secondary);margin:0;}
@@ -14,7 +16,7 @@
  .listening-metric{padding:20px 22px;position:relative;}
  .listening-metric:before{display:none;}
  .listening-metric>span{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--color-text-secondary);}
- .listening-metric>span svg{width:17px;height:17px;color:var(--color-accent);}
+ .listening-metric>span svg{display:block;width:17px;height:17px;color:var(--color-accent);}
  .listening-metric>strong{display:block;font-size:38px;font-weight:600;letter-spacing:-1.3px;line-height:1.2;margin:16px 0 10px;color:var(--color-text);}
  .poster-time-number{font-size:inherit;}
  .poster-time-unit{font-size:20px;font-weight:400;letter-spacing:0;color:var(--color-text-secondary);}
@@ -117,6 +119,7 @@
 @container panel (max-width:1000px){
  .immersive[data-view="stats"] .main{
   .listening-heading{align-items:flex-start;flex-direction:column;gap:18px;}
+  .listening-heading>div:first-child{flex:auto;}
   .listening-dot-label{display:none;}
   .listening-prize{grid-template-columns:1fr;}
   .listening-prize .button{grid-column:1;grid-row:auto;justify-self:start;}
@@ -132,7 +135,7 @@
 @container panel (max-width:520px){
  .immersive[data-view="stats"] .main{
   .listening-heading h1{font-size:30px;}
-  .listening-period{width:100%;}
+  .listening-heading .listening-period{width:100%;}
   .listening-period button{font-size:12px;padding-inline:6px;}
   .listening-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
   .listening-metric{padding:18px 16px;}
