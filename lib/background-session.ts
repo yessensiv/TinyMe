@@ -24,14 +24,17 @@ export class BackgroundSession {
   private pending: Promise<void> = Promise.resolve();
   private queued = 0;
   constructor(private options: Options) {}
+  get isRunning() {
+    return this.running;
+  }
   private report(message: string) {
-    if (!this.disposed) this.options.status(message, this.running);
+    if (!this.disposed) this.options.status(message, this.running && (!this.options.cloud || this.session !== null));
   }
   start() {
     if (this.running || this.disposed) return this.pending;
     this.running = true;
     this.previous = this.options.now();
-    this.report("Время сессии учитывается");
+    this.report(this.options.cloud ? "Подключаем таймер…" : "Время сессии учитывается");
     return this.options.cloud ? this.enqueue("beat") : Promise.resolve();
   }
   tick() {

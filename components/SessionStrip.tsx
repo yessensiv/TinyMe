@@ -48,7 +48,7 @@ export default function SessionStrip({
       <div className="session-reward tabular-nums">
         <small>{activity}</small>
       </div>
-      <button className="button secondary small session-toggle" onClick={onToggle}
+      <button className="button secondary small session-toggle" onClick={onToggle} title={activity}
         aria-label={running ? "Приостановить таймер" : "Продолжить таймер"}>
         {running ? <Pause size={16} strokeWidth={1.75} aria-hidden="true" /> : <Play size={16} strokeWidth={1.75} aria-hidden="true" />}
         {running ? "Пауза" : "Продолжить"}

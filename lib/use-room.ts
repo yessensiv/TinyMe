@@ -167,19 +167,36 @@ export function useRoom() {
     let wanted = true;
     let pageShown = true;
     let running = false;
+    let resumeRequested = false;
     let releaseLock: (() => void) | undefined;
     let lockTask: Promise<void> | undefined;
     let stopping: Promise<void> | undefined;
-    let acquiring = false;
+    let lockRequest: AbortController | undefined;
+    const legacyLockName = "myroom:timer:" + (user?.id ?? localOwner);
     const canRun = () => live && wanted && pageShown && !document.hidden &&
       document.hasFocus() && (!cloud || navigator.onLine);
+    const activityRequest = (action: string, id: string, seq: number) => rpc<ActivitySnapshot>("activity", {
+      p_operation: browserId(), p_session: id, p_action: action, p_seq: seq,
+    });
     const clock = new BackgroundSession({
       cloud,
       now: () => performance.now(),
       id: () => browserId(),
-      request: (action, id, seq) => rpc<ActivitySnapshot>("activity", {
-        p_operation: browserId(), p_session: id, p_action: action, p_seq: seq,
-      }),
+      request: async (action, id, seq) => {
+        if (action !== "start") return activityRequest(action, id, seq);
+        try {
+          return await activityRequest(action, id, seq);
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "ACTIVE_ELSEWHERE" || !canRun()) throw error;
+          // Older tabs kept their lock and server session while hidden.
+          const locks = resumeRequested ? undefined : await navigator.locks?.query().catch(() => undefined);
+          const legacyTab = locks?.held?.some(lock => lock.name === legacyLockName);
+          if (!canRun() || (!resumeRequested && !legacyTab)) throw error;
+          return await activityRequest("takeover", id, seq);
+        } finally {
+          resumeRequested = false;
+        }
+      },
       elapsed: delta => { if (live) setRoom(s => accrue(s, delta)); },
       snapshot: data => {
         if (live) setRoom(s => mergeRoom(s, { ...s, activeMs: data.activeMs,
@@ -194,17 +211,13 @@ export function useRoom() {
     setActivity("Таймер на паузе");
     const begin = async () => {
       if (stopping) await stopping;
-      if (!canRun() || acquiring || releaseLock) return;
+      if (!canRun() || lockRequest || releaseLock) return;
       if (!navigator.locks) { void clock.start(); return; }
-      acquiring = true;
-      lockTask = navigator.locks.request("myroom:timer:" + (user?.id ?? localOwner), { ifAvailable: true }, async lock => {
-        acquiring = false;
-        if (!canRun() || stopping) return;
-        if (!lock) {
-          setTimerRunning(false);
-          setActivity("Таймер уже работает в другой вкладке");
-          return;
-        }
+      const request = new AbortController();
+      lockRequest = request;
+      lockTask = navigator.locks.request(`${legacyLockName}:foreground`, { signal: request.signal }, async lock => {
+        lockRequest = undefined;
+        if (!lock || !canRun() || stopping) return;
         if (!user) {
           setRoom(current => {
             try { return furnishStudio(reconcileLocal(current)); }
@@ -217,13 +230,17 @@ export function useRoom() {
         });
         releaseLock = undefined;
       }).then(() => {}, () => {
-        acquiring = false;
-        if (live) { wanted = false; setActivity("Не удалось запустить таймер. Нажмите «Продолжить»."); }
+        if (lockRequest === request) lockRequest = undefined;
+        if (live && !request.signal.aborted) {
+          wanted = false;
+          setActivity("Не удалось запустить таймер. Нажмите «Продолжить».");
+        }
       });
     };
     const stop = (discard = false) => {
       if (stopping) return stopping;
       const held = lockTask;
+      lockRequest?.abort();
       stopping = clock.pause(discard).then(async () => {
         releaseLock?.();
         await held;
@@ -234,11 +251,13 @@ export function useRoom() {
     };
     const sync = () => {
       if (canRun()) void begin();
-      else if (running || acquiring) void stop(cloud && !navigator.onLine);
+      else if (clock.isRunning || lockRequest) void stop(cloud && !navigator.onLine);
     };
     timerControl.current = () => {
       wanted = !running;
+      resumeRequested = wanted;
       sync();
+      if (canRun()) void clock.tick();
     };
     const blur = () => { void stop(cloud && !navigator.onLine); };
     const pagehide = () => { pageShown = false; blur(); };
@@ -256,6 +275,7 @@ export function useRoom() {
     }, cloud ? 10000 : 1000);
     sync();
     return () => {
+      lockRequest?.abort();
       void clock.dispose().finally(() => releaseLock?.());
       live = false;
       timerControl.current = () => {};
