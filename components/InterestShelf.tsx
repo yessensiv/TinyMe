@@ -522,13 +522,13 @@ export default function InterestShelf({
   };
   return (
     <section
-      className={[styles.space, publicView && styles.publicShelf].filter(Boolean).join(' ')}
+      className={[styles.space, publicView ? styles.publicShelf : styles.privateShelf].filter(Boolean).join(' ')}
       aria-label={publicView ? 'Полка комнаты' : 'Увлечения'}
     >
       <header className={styles.header}>
         <div>
           <span className={styles.kicker}>
-            {publicView && listed ? 'Публичная комната' : 'Моя комната'}
+            {publicView && listed ? 'Публичная комната' : 'ТВОЯ ЛИЧНАЯ БИБЛИОТЕКА'}
           </span>
           {publicView ? <h2>Комната и полка</h2> : <h1>
             {diary
@@ -537,6 +537,7 @@ export default function InterestShelf({
                   ? 'Карта связей'
                   : 'Увлечения'}
           </h1>}
+          {!publicView && <p className={styles.shelfSubtitle}>{diary?'Сохраняй моменты, к которым хочется вернуться.':map?'Замечай связи между любимыми историями.':'Фильмы, книги, музыка и всё, что делает тебя тобой.'}</p>}
         </div>
       {publicView && listed && (
         <button
@@ -594,6 +595,7 @@ export default function InterestShelf({
             >
               <Icon size={16} />
               {t}
+              {!publicView && i<2 && <span className={styles.tabCount}>{entries.filter(entry=>i===1?entry.category==='Дневник':entry.category!=='Дневник').length}</span>}
             </button>
           );
         })}
@@ -907,6 +909,9 @@ export default function InterestShelf({
                       : 'Здесь появятся записи, которыми поделился хозяин.'}
                 </p>
               )}
+              {ready && own && !entries.length && <div className={styles.starterChoices}>
+                {diary?<button type="button" onClick={()=>newEntry()}><Plus size={15}/>Написать первую страницу</button>:[{category:'Кино и ТВ',label:'Любимый фильм',Icon:CassetteTape},{category:'Игры и книги',label:'Книга или игра',Icon:BookOpen},{category:'Музыка',label:'Музыкальная находка',Icon:Disc3}].map(({category,label,Icon})=><button key={category} type="button" onClick={()=>setEditing(blankEntry(owner,browserId(),category))}><Icon size={18}/><span>{label}</span><Plus size={13}/></button>)}
+              </div>}
             </div>
           )}
         </>

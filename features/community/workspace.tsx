@@ -1,7 +1,6 @@
 'use client';
 import { discoverInterests, shelfChanged } from '@/lib/interest-shelves';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import Image from 'next/image';
 import ProfileAvatar from './profile-avatar';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -56,13 +55,12 @@ export function ProductGrid({ model, ids, returnTo }: {
 }
 export function CatalogHeading() {
     return <section className={`${ui.hero} ${ui.catalogBanner}`} aria-labelledby="catalog-title">
-      <Image className={ui.catalogBannerImage} src="/landing/evening-clear.webp" alt="" width={1040} height={850}
-        sizes="(max-width: 760px) 45vw, 460px"/>
       <div className={ui.catalogIntro}>
+        <span className={ui.communityEyebrow}>ВЕЩИ И ИСТОРИИ</span>
         <h1 id="catalog-title">Каталог вещей</h1>
-        <p>Собирай подборки и читай отзывы о мебели и декоре.</p>
-        <Link href="/shop" className={base.quiet}><ShoppingBag size={17} aria-hidden="true"/>В магазин</Link>
+        <p>Найди свою деталь. Сохрани в подборку. Поделись впечатлением.</p>
       </div>
+      <Link href="/shop" className={base.quiet}><ShoppingBag size={17} aria-hidden="true"/>Открыть магазин <ArrowUpRight size={15}/></Link>
     </section>;
 }
 
@@ -88,7 +86,7 @@ export function Catalog({ model }: { model: CommunityModel }) {
   if (filters.max !== '') activeFilters.push({ label: `До ${filters.max} монет`, reset: { max: '' } });
   if (filters.minRating) activeFilters.push({ label: `Оценка от ${filters.minRating}`, reset: { minRating: 0 } });
 
-  return <>
+  return <div className={ui.catalogPage}>
     <section className={ui.catalogTools} aria-label="Поиск и фильтры каталога">
       <div className={ui.searchRow}>
         <label className={ui.search}><Search size={19} aria-hidden="true"/><span className={base.srOnly}>Найти вещь в каталоге</span>
@@ -136,7 +134,7 @@ export function Catalog({ model }: { model: CommunityModel }) {
       : <EmptyState title="Вещи не найдены" text={activeFilters.length ? 'Измени запрос или сбрось фильтры.' : 'Здесь появятся вещи, когда их добавят в каталог.'}>
           {activeFilters.length > 0 && <button className={base.primary} type="button" onClick={() => update(emptyCatalogFilters)}>Показать все вещи</button>}
         </EmptyState>}
-  </>;
+  </div>;
 }
 export function SelectionCards({ model, selections, onEdit, onDelete }: {
     model: CommunityModel;

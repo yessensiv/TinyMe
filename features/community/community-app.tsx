@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { browserId } from '@/lib/browser-id';
 import { usePathname, useRouter } from 'next/navigation';
-import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
+import { Armchair, ArrowUpRight, DoorOpen, Heart, Star, MessageCircle, Layers, LockKeyhole, Plus, Share2, ShoppingBag, Trash2, Users, UserRound } from 'lucide-react';
 import CommentThread from '@/components/CommentThread';
 import SocialInbox from '@/components/SocialInbox';
 import FurniturePreview from '@/components/FurniturePreview';
@@ -82,6 +82,7 @@ export default function CommunityApp({view='catalog',id}:{view?:View;id?:string}
   </main>;
 }
 function ProductPage({model,id}:{model:Model;id:string}){
+  const [writeReview,setWriteReview]=useState(false);
   const p=model.state.products.find(p=>p.id===id&&!p.archived);
   const own=model.state.reviews.find(r=>r.productId===id&&r.userId===model.actor?.id);
   if(!p)return <Empty title="Вещь не найдена" text="Возможно, она больше не доступна в каталоге."/>;
@@ -95,7 +96,7 @@ function ProductPage({model,id}:{model:Model;id:string}){
         <FurniturePreview product={p}/>
       </div>
       <div className={item.info}>
-        <span className={item.category}>{p.category}</span>{p.collectionTitle && <span className={item.category}>{p.collectionTitle}</span>}
+        <div className={item.breadcrumb}><span className={item.category}>{p.category}</span>{p.collectionTitle && <><span aria-hidden="true">/</span><span className={item.category}>{p.collectionTitle}</span></>}</div>
         <h1>{p.name}</h1>
         <a className={item.ratingLink} href="#reviews"><Rating state={model.state} id={id}/></a>
         <p>{p.description}</p>
@@ -107,15 +108,18 @@ function ProductPage({model,id}:{model:Model;id:string}){
           <Link href={shopProductPath(id)} className={styles.primary}><ShoppingBag size={16} aria-hidden="true"/>Открыть в магазине</Link>
           <AddToSelection model={model} productId={id}/>
         </div>
-        <div className={item.actions}><a href="#reviews" className={styles.quiet}><MessageCircle size={16}/>{model.actor ? own ? 'Мой отзыв' : 'Оставить отзыв' : 'К отзывам'}</a><ShareButton/></div>
+        <div className={item.actions}><a href={model.actor?'#write-review':'#reviews'} onClick={()=>setWriteReview(true)} className={styles.quiet}><MessageCircle size={16}/>{model.actor ? own ? 'Мой отзыв' : 'Оставить отзыв' : 'К отзывам'}</a><ShareButton/></div>
       </div>
     </section>
-    <section id="reviews" className={item.feedback}><h2>Отзывы <span>{reviews.length}</span></h2>
-      {model.actor&&<ReviewForm key={own?`${own.id}:${own.rating}:${own.text}`:id} model={model} productId={id} existing={own}/>}
+    <section id="reviews" className={item.feedback}>
+      <aside className={item.reviewSummary}><span>ОПЫТ УЧАСТНИКОВ</span><h2>Отзывы <span>{reviews.length}</span></h2>
+        {reviews.length>0?<><strong>{ratingFor(model.state,id).average.toFixed(1)}<small>/ 5</small></strong><p>Оценки тех, кто уже нашёл место для этой вещи в своей комнате.</p></>:<p>Пока без оценок. Поделись первым впечатлением — это поможет другим выбрать.</p>}
+      </aside><div className={item.reviewBody}>
+      {model.actor&&<details id="write-review" className={item.reviewEditor} open={writeReview} onToggle={event=>setWriteReview(event.currentTarget.open)}><summary><MessageCircle size={16}/>{own?'Редактировать мой отзыв':'Поделиться впечатлением'}<Plus size={15}/></summary><ReviewForm key={own?`${own.id}:${own.rating}:${own.text}`:id} model={model} productId={id} existing={own}/></details>}
       {reviews.length > 0 && <div className={styles.reviews}>{reviews.map(review =>
         <ReviewCard key={review.id} model={model} review={review}/>)}</div>}
-      {!reviews.length && <p className={styles.muted}>У этой вещи пока нет отзывов.</p>}
-    </section></article>;
+      {!reviews.length && <div className={item.noReviews}><Star size={25}/><h3>История только начинается</h3><p>Здесь появятся впечатления и обсуждения участников.</p></div>}
+    </div></section></article>;
 }
 function ReviewForm({model,productId,existing}:{model:Model;productId:string;existing?:Review}){
   const [rating,setRating]=useState(existing?.rating??5),[body,setBody]=useState(existing?.text??''),[saved,setSaved]=useState(false);
