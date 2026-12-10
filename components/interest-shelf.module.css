@@ -687,6 +687,10 @@ section.publicShelf .filters label select, section.publicShelf .filters select o
 .space :is(.contents,.journalPage,.journalEditor) .pageDate{color:#755d46}
 .space :is(.contents,.journalPage,.journalEditor) .excerpt{color:#645643}
 .space :is(.journalPage,.journalEditor) .handwriting{color:#3c3832}
+.space :is(.journalPage,.journalEditor) .row>button{background:#eee3cf;color:#3c3027;border:1px solid #cbbca3;min-height:36px;padding:8px;border-radius:8px}
+.space :is(.journalPage,.journalEditor) .row>button svg{color:#3c3027;stroke:currentColor}
+.space .journalEditor :is(input:not([type=checkbox]),textarea,select):focus-visible{outline:none!important;box-shadow:none!important;border-color:#79593c!important}
+.space .journalEditor :is(button,a):focus-visible{outline:1px solid #79593c;outline-offset:2px}
 .space.publicShelf .contents{max-width:none;padding:18px 26px;border-radius:12px;background:#fff9e9;border:1px solid #ddcfb3}
 .space.publicShelf .contents .pageLink{padding:18px 4px}
 .space.publicShelf .contents .pageLink strong{font:600 21px/1.5 var(--font-inter),sans-serif;letter-spacing:-.3px}
